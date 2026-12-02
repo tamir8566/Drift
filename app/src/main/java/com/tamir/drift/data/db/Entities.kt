@@ -191,10 +191,12 @@ data class ShiftEntity(
     val rateAgorotAtShift: Long? = null,
     /** The Shabbat multiplier this shift was paid with; null like [rateAgorotAtShift]. Added in v5. */
     val multiplierAtShift: Double? = null,
+    /** A bonus received for this shift, agorot (0 = none). Optional in the form; counts as income. Added in v6. */
+    @ColumnInfo(defaultValue = "0") val bonusAgorot: Long = 0L,
 )
 
-/** The shift's income: wage + travel reimbursement (kept outside the entity so Room sees only columns). */
-val ShiftEntity.totalAgorot: Long get() = amountAgorot + travelAgorot
+/** The shift's income: wage + travel reimbursement + bonus (kept outside the entity so Room sees only columns). */
+val ShiftEntity.totalAgorot: Long get() = amountAgorot + travelAgorot + bonusAgorot
 
 /** A day the user marked in advance as a working day (thin ring in the calendar). */
 @Entity(tableName = "planned_days")

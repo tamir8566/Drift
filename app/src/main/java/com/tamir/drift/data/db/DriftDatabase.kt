@@ -11,7 +11,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
  * The schema version. Raising it requires a migration from the previous version in
  * [DriftDatabase.MIGRATIONS]; without one the app refuses to open the database.
  */
-const val DRIFT_DB_VERSION = 5
+const val DRIFT_DB_VERSION = 6
 
 @Database(
     entities = [
@@ -134,7 +134,14 @@ abstract class DriftDatabase : RoomDatabase() {
         const val NAME = "drift.db"
 
         /** Every version step up to [DRIFT_DB_VERSION] (a unit test checks that none is missing). */
-        val MIGRATIONS: Array<Migration> get() = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+        /** v6: an optional bonus per shift. */
+        val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `shifts` ADD COLUMN `bonusAgorot` INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+
+        val MIGRATIONS: Array<Migration> get() = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
 
         /**
          * There is no destructive fallback on purpose. A version step without a migration (or a

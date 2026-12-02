@@ -39,6 +39,8 @@
     <!-- Sources -->
     <string name="source_gpay">גוגל פיי</string>
     <string name="source_sms">מסרון מקס</string>
+    <string name="source_bank">אפליקציית בנק</string>
+    <string name="source_bank_short">בנק</string>
     <string name="source_manual">ידני</string>
 
     <!-- Home -->
@@ -191,8 +193,19 @@
     <string name="settings_sms_senders">שולחי מסרונים</string>
     <string name="settings_sms_senders_desc">שמות שולח, מופרדים בפסיק · רשימה ריקה מכבה את קליטת המסרונים</string>
     <string name="settings_list_defaults">שחזור ברירת המחדל</string>
-    <string name="settings_packages">חבילות התראות</string>
-    <string name="settings_packages_desc">שמות חבילה של גוגל פיי / ארנק גוגל, מופרדים בפסיק · רשימה ריקה מכבה את קליטת ההתראות</string>
+    <string name="settings_capture_apps">אפליקציות שמהן נקלטות התראות</string>
+    <string name="settings_capture_apps_desc">התראות תשלום מהאפליקציות שמסומנות כאן נקלטות כהוצאות (גוגל פיי, פפר, אפליקציית האשראי)</string>
+    <string name="settings_capture_apps_loading">טוען את רשימת האפליקציות…</string>
+    <string name="settings_categories">קטגוריות</string>
+    <string name="settings_category_add">הוספת קטגוריה</string>
+    <string name="settings_category_rename">שינוי שם</string>
+    <string name="settings_category_rename_title">שם הקטגוריה</string>
+    <string name="settings_category_name">שם</string>
+    <string name="settings_category_exists">כבר יש קטגוריה בשם הזה</string>
+    <string name="settings_category_delete_title">למחוק את %1$s?</string>
+    <string name="settings_category_delete_text">ההוצאות שלה יעברו ל%1$s, והתקציב שלה יימחק. אי אפשר לבטל.</string>
+    <string name="settings_packages">שמות חבילה (מתקדם)</string>
+    <string name="settings_packages_desc">אותה רשימה, כשמות חבילה מופרדים בפסיק · רשימה ריקה מכבה את קליטת ההתראות</string>
     <string name="settings_weekly">סיכום שבועי</string>
     <string name="settings_weekly_desc">יום ושעה להתראת הסיכום</string>
     <string name="settings_weekly_enabled">סיכום שבועי פעיל</string>
@@ -238,6 +251,7 @@
     <string name="calib_parser">מפענח: %1$s</string>
     <string name="calib_parser_sms">תבנית מסרון</string>
     <string name="calib_parser_gpay">תבנית התראה</string>
+    <string name="calib_parser_bank">תבנית התראת בנק</string>
     <string name="calib_parser_user">תבנית שמורה</string>
     <string name="calib_parser_generic">סכום בלבד</string>
     <string name="calib_mark_amount">סימון הסכום</string>
@@ -381,6 +395,9 @@
     <string name="shift_total_day">סך הכול ליום</string>
     <string name="shift_breakdown">שכר %1$s ₪ + נסיעות %2$s ₪</string>
     <string name="shift_wage">שכר</string>
+    <string name="shift_bonus">בונוס (לא חובה)</string>
+    <string name="shift_bonus_invalid">סכום לא תקין</string>
+    <string name="shift_bonus_total">סה״כ למשמרת עם הבונוס: %1$s ₪</string>
     <string name="shift_note">הערה</string>
     <string name="shift_invalid_time">שעה לא תקינה (למשל 1730 או 17:30)</string>
     <string name="shift_invalid_hours">צריך מספר שעות גדול מאפס</string>

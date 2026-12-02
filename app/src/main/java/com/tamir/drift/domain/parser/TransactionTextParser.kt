@@ -21,6 +21,7 @@ class TransactionTextParser(
     private val userPatterns: List<UserPattern> = emptyList(),
     private val maxSmsParser: SourceParser = MaxSmsParser(),
     private val googlePayParser: SourceParser = GooglePayNotificationParser(),
+    private val bankParser: SourceParser = BankNotificationParser(),
 ) {
 
     fun parse(text: String, source: TransactionSource): ParsedTransaction {
@@ -36,6 +37,7 @@ class TransactionTextParser(
         val primary = when (source) {
             TransactionSource.SMS -> maxSmsParser.parse(text)
             TransactionSource.GPAY -> googlePayParser.parse(text)
+            TransactionSource.BANK -> bankParser.parse(text)
             TransactionSource.MANUAL -> genericFallback(text)
         }
         if (primary.status != ParseStatus.UNPARSED) return primary
@@ -44,6 +46,7 @@ class TransactionTextParser(
         val secondary = when (source) {
             TransactionSource.SMS -> googlePayParser.parse(text)
             TransactionSource.GPAY -> maxSmsParser.parse(text)
+            TransactionSource.BANK -> primary
             TransactionSource.MANUAL -> primary
         }
         if (secondary.status != ParseStatus.UNPARSED) return secondary.copy(parserName = "${secondary.parserName}(fallback)")

@@ -125,6 +125,7 @@ fun SettingsScreen(onBack: () -> Unit, onOpenCalibration: () -> Unit, onOpenDebu
 
     var editSenders by remember { mutableStateOf(false) }
     var editPackages by remember { mutableStateOf(false) }
+    var pickApps by remember { mutableStateOf(false) }
     var editWeekly by remember { mutableStateOf(false) }
     var editTrackingStart by remember { mutableStateOf(false) }
     // The currency ("USD" / "EUR" / "GBP") whose rate is being edited.
@@ -333,6 +334,8 @@ fun SettingsScreen(onBack: () -> Unit, onOpenCalibration: () -> Unit, onOpenDebu
                     Column(Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
                         NavRow(stringResource(R.string.settings_sms_senders), settings?.smsSenders?.joinToString(", ") ?: "") { editSenders = true }
                         HairlineDivider()
+                        NavRow(stringResource(R.string.settings_capture_apps), appLabels(settings?.notificationPackages.orEmpty())) { pickApps = true }
+                        HairlineDivider()
                         NavRow(stringResource(R.string.settings_packages), settings?.notificationPackages?.joinToString(", ") ?: "") { editPackages = true }
                         HairlineDivider()
                         // Capture watchdog: a quiet daily check that capture still works.
@@ -436,6 +439,9 @@ fun SettingsScreen(onBack: () -> Unit, onOpenCalibration: () -> Unit, onOpenDebu
             }
         }
 
+        // Categories: add, rename, delete.
+        item { CategoriesSection() }
+
         // Learned rules
         item {
             Column {
@@ -497,6 +503,11 @@ fun SettingsScreen(onBack: () -> Unit, onOpenCalibration: () -> Unit, onOpenDebu
     if (editPackages && s != null) {
         ListEditDialog(stringResource(R.string.settings_packages), stringResource(R.string.settings_packages_desc), s.notificationPackages, Settings.DEFAULT_PACKAGES, { editPackages = false }) {
             scope.launch { graph.settings.setNotificationPackages(it) }; editPackages = false
+        }
+    }
+    if (pickApps && s != null) {
+        CaptureAppsDialog(s.notificationPackages, { pickApps = false }) {
+            scope.launch { graph.settings.setNotificationPackages(it) }; pickApps = false
         }
     }
     if (editWeekly && s != null) {
@@ -718,4 +729,16 @@ private fun appDetailsIntent(context: Context) =
 
 private fun Context.startActivitySafely(intent: Intent) {
     runCatching { startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+}
+
+/** The names of the chosen apps as the launcher shows them; a package that is not installed keeps its package name. */
+@Composable
+private fun appLabels(packages: Set<String>): String {
+    val context = LocalContext.current
+    return remember(packages) {
+        val pm = context.packageManager
+        packages.map { pkg ->
+            runCatching { pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString() }.getOrDefault(pkg)
+        }.sorted().joinToString(", ")
+    }
 }

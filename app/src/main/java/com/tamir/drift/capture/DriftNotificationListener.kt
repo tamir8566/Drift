@@ -3,6 +3,7 @@ package com.tamir.drift.capture
 import android.app.Notification
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
+import com.tamir.drift.data.settings.Settings
 import com.tamir.drift.di.AppGraph
 import com.tamir.drift.domain.model.TransactionSource
 import kotlinx.coroutines.CoroutineScope
@@ -12,7 +13,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 
 /**
- * Captures Google Pay / Google Wallet transaction notifications. Only packages from the
+ * Captures payment notifications: Google Pay / Google Wallet, and bank or card apps (Pepper). Only packages from the
  * configurable list are considered; title and body are joined with a newline for the parser.
  */
 class DriftNotificationListener : NotificationListenerService() {
@@ -36,7 +37,9 @@ class DriftNotificationListener : NotificationListenerService() {
             if (pkg !in packages) return@launch
             // Group summaries repeat the children; skip them.
             if (sbn.notification.flags and Notification.FLAG_GROUP_SUMMARY != 0) return@launch
-            graph.captureProcessor.process(TransactionSource.GPAY, pkg, combined, postTime)
+            // Google's wallet apps are Google Pay; any other listed app is a bank / card app.
+            val source = if (pkg in Settings.DEFAULT_PACKAGES) TransactionSource.GPAY else TransactionSource.BANK
+            graph.captureProcessor.process(source, pkg, combined, postTime)
         }
     }
 

@@ -98,6 +98,7 @@ class WorkRepository(private val context: Context, private val db: DriftDatabase
         manualAmountAgorot: Long?,
         note: String?,
         travelAgorot: Long = 0L,
+        bonusAgorot: Long = 0L,
     ): Long {
         val job = db.jobs().getById(jobId)
         val payType = job?.pay ?: PayType.HOURLY
@@ -114,6 +115,7 @@ class WorkRepository(private val context: Context, private val db: DriftDatabase
             manualAmount = manualAmountAgorot != null,
             note = note?.takeIf { it.isNotBlank() },
             travelAgorot = travelAgorot.coerceAtLeast(0L),
+            bonusAgorot = bonusAgorot.coerceAtLeast(0L),
             rateAgorotAtShift = job?.let { rate.rateAgorot },
             multiplierAtShift = job?.let { rate.multiplier },
         )
@@ -142,6 +144,8 @@ class WorkRepository(private val context: Context, private val db: DriftDatabase
         note: String?,
         /** Defaults to what the shift already has: editing keeps the stored travel. */
         travelAgorot: Long = existing.travelAgorot,
+        /** Defaults to what the shift already has. */
+        bonusAgorot: Long = existing.bonusAgorot,
     ) {
         val job = db.jobs().getById(jobId)
         val payType = job?.pay ?: PayType.HOURLY
@@ -165,6 +169,7 @@ class WorkRepository(private val context: Context, private val db: DriftDatabase
             manualAmount = manualAmountAgorot != null,
             note = note?.takeIf { it.isNotBlank() },
             travelAgorot = travelAgorot.coerceAtLeast(0L),
+            bonusAgorot = bonusAgorot.coerceAtLeast(0L),
             rateAgorotAtShift = if (keepRate) rate.rateAgorot else null,
             multiplierAtShift = if (keepRate) rate.multiplier else null,
         )
@@ -213,6 +218,6 @@ fun ShiftEntity.storedRate(): RateSnapshot? =
 fun List<JobEntity>.toJobSummaries(): List<JobSummary> = map { it.toSummary() }
 
 fun ShiftEntity.toSummary(): ShiftSummary =
-    ShiftSummary(id, jobId, date, hours, amountAgorot, isShabbatRate, travelAgorot, startTime, endTime)
+    ShiftSummary(id, jobId, date, hours, amountAgorot, isShabbatRate, travelAgorot, startTime, endTime, bonusAgorot)
 
 fun List<ShiftEntity>.toShiftSummaries(): List<ShiftSummary> = map { it.toSummary() }

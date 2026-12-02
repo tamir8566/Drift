@@ -186,6 +186,11 @@ class SettingsStore(private val context: Context) {
         val whatsNewVersion = intPreferencesKey("whats_new_version")
         val whatsNewFingerprint = stringPreferencesKey("whats_new_fingerprint")
 
+        /** Built-in categories the user deleted: seeding must not bring them back. */
+        val hiddenCategories = stringSetPreferencesKey("hidden_categories")
+        /** Set once the installed bank apps were looked for and added to the notification packages. */
+        val bankAppsDetected = booleanPreferencesKey("bank_apps_detected")
+
         /** When a list was last looked at (rows created after it land with a tint); one key per list. */
         fun listSeen(list: String) = longPreferencesKey("list_seen_$list")
     }
@@ -239,6 +244,22 @@ class SettingsStore(private val context: Context) {
 
     suspend fun setSmsSenders(v: Set<String>) = context.dataStore.edit { it[Keys.smsSenders] = v }
     suspend fun setNotificationPackages(v: Set<String>) = context.dataStore.edit { it[Keys.packages] = v }
+
+    /** Built-in categories the user deleted. */
+    suspend fun hiddenCategories(): Set<String> = context.dataStore.data.first()[Keys.hiddenCategories] ?: emptySet()
+
+    suspend fun hideCategory(id: String) = context.dataStore.edit { it[Keys.hiddenCategories] = (it[Keys.hiddenCategories] ?: emptySet()) + id }
+
+    /**
+     * Once per install: adds the bank apps found on the phone to the notification packages, so
+     * their payment notifications are captured without typing a package name. Later edits of the
+     * list are the user's; this never runs again.
+     */
+    suspend fun addDetectedBankAppsOnce(found: Set<String>) = context.dataStore.edit { p ->
+        if (p[Keys.bankAppsDetected] == true) return@edit
+        p[Keys.bankAppsDetected] = true
+        if (found.isNotEmpty()) p[Keys.packages] = (p[Keys.packages] ?: Settings.DEFAULT_PACKAGES) + found
+    }
     suspend fun setWeeklySummary(day: Int, hour: Int, minute: Int) = context.dataStore.edit {
         it[Keys.weeklyDay] = day; it[Keys.weeklyHour] = hour; it[Keys.weeklyMinute] = minute
     }

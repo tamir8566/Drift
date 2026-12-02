@@ -50,6 +50,10 @@ interface TransactionDao {
     suspend fun update(t: TransactionEntity)
 
     /** Sets the category of the given rows (pass at most a few hundred ids per call). */
+    /** Moves every expense of one category to another; returns how many rows changed. */
+    @Query("UPDATE transactions SET categoryId = :to WHERE categoryId = :from")
+    suspend fun moveCategory(from: String, to: String): Int
+
     @Query("UPDATE transactions SET categoryId = :categoryId WHERE id IN (:ids)")
     suspend fun setCategory(ids: List<Long>, categoryId: String)
 
@@ -98,6 +102,18 @@ interface CategoryDao {
 
     @Query("UPDATE categories SET monthlyBudget = :budget WHERE id = :id")
     suspend fun setBudget(id: String, budget: Long?)
+
+    @Insert
+    suspend fun insert(c: CategoryEntity)
+
+    @Query("UPDATE categories SET name = :name WHERE id = :id")
+    suspend fun rename(id: String, name: String)
+
+    @Query("UPDATE categories SET sortOrder = :order WHERE id = :id")
+    suspend fun setSortOrder(id: String, order: Int)
+
+    @Query("DELETE FROM categories WHERE id = :id")
+    suspend fun delete(id: String)
 }
 
 @Dao
@@ -116,6 +132,9 @@ interface MerchantRuleDao {
 
     @Query("DELETE FROM merchant_rules WHERE keyword = :keyword")
     suspend fun delete(keyword: String)
+
+    @Query("DELETE FROM merchant_rules WHERE categoryId = :categoryId")
+    suspend fun deleteForCategory(categoryId: String)
 }
 
 @Dao

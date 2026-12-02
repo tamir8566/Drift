@@ -137,6 +137,8 @@ fun AddShiftScreen(shiftId: Long?, onDone: () -> Unit, initialEpochDay: Long? = 
     var manual by remember { mutableStateOf(false) }
     var amountText by remember { mutableStateOf("") }
     var note by remember { mutableStateOf("") }
+    // Optional bonus received for the shift (empty = none).
+    var bonusText by remember { mutableStateOf("") }
     // Travel reimbursement: on by default for a new shift. A custom amount (set from the dialog,
     // or the stored one of an edited shift) replaces the job's amount; null = use the job's.
     var travelOn by remember { mutableStateOf(true) }
@@ -178,6 +180,7 @@ fun AddShiftScreen(shiftId: Long?, onDone: () -> Unit, initialEpochDay: Long? = 
                 travelOn = s.travelAgorot > 0L
                 travelCustom = s.travelAgorot.takeIf { it > 0L }
                 note = s.note ?: ""
+                bonusText = if (s.bonusAgorot > 0L) Fmt.fieldAmount(s.bonusAgorot) else ""
             }
             loaded = true
         }
@@ -271,11 +274,14 @@ fun AddShiftScreen(shiftId: Long?, onDone: () -> Unit, initialEpochDay: Long? = 
     val showTravel = jobTravel > 0L || travelCustom != null
     val travelEnabled = showTravel && travelOn
     val appliedTravel = ShiftCalculator.travel(travelAmount, travelEnabled)
+    val bonusValue = AmountInput.parse(bonusText)
+    val bonusOk = bonusText.isBlank() || (bonusValue != null && bonusValue >= 0.0)
+    val bonusAgorot = if (bonusText.isBlank()) 0L else bonusValue?.let { Money.toAgorot(it) } ?: 0L
     val totalAgorot = wageAgorot + appliedTravel
     val amountOk = if (manual) manualValue != null && manualValue >= 0.0 else computedAgorot >= 0L
     val timesOk = daily || mode != MODE_TIMES || (startMin != null && endMin != null)
     val hoursOk = daily || (hours != null && hours > 0.0)
-    val valid = loaded && job != null && dateValue != null && timesOk && hoursOk && amountOk
+    val valid = loaded && job != null && dateValue != null && timesOk && hoursOk && amountOk && bonusOk
 
     // Saves and leaves; the write and its "נשמרה משמרת · X ₪" message (with undo) finish on the app scope.
     fun save() {
@@ -291,14 +297,15 @@ fun AddShiftScreen(shiftId: Long?, onDone: () -> Unit, initialEpochDay: Long? = 
         val wageOverride: Long? = manualAgorot
         val noteText = note
         val travel = appliedTravel
+        val bonus = bonusAgorot
         closing = true
         feedback.saved()
         graph.scope.launch {
             // The wage (manual or computed) and the travel are stored apart.
             val savedId: Long = if (cur == null) {
-                graph.work.addShift(j.id, d, st, en, h, isShabbat, wageOverride, noteText, travel)
+                graph.work.addShift(j.id, d, st, en, h, isShabbat, wageOverride, noteText, travel, bonus)
             } else {
-                graph.work.updateShift(cur, j.id, d, st, en, h, isShabbat, wageOverride, noteText, travel)
+                graph.work.updateShift(cur, j.id, d, st, en, h, isShabbat, wageOverride, noteText, travel, bonus)
                 cur.id
             }
             graph.announceShiftSaved(savedId, cur)
@@ -486,6 +493,17 @@ fun AddShiftScreen(shiftId: Long?, onDone: () -> Unit, initialEpochDay: Long? = 
                 }
             }
 
+            // Bonus: optional, added on top of the day's pay and counted as income.
+            DriftTextField(
+                bonusText, { bonusText = it; dirty = true }, stringResource(R.string.shift_bonus), keyboardType = KeyboardType.Decimal,
+                isError = !bonusOk,
+                supporting = when {
+                    !bonusOk -> stringResource(R.string.shift_bonus_invalid)
+                    bonusAgorot > 0L -> stringResource(R.string.shift_bonus_total, Fmt.moneyExact(totalAgorot + bonusAgorot))
+                    else -> null
+                },
+                imeAction = ImeAction.Next,
+            )
             DriftTextField(
                 note, { note = it; dirty = true }, stringResource(R.string.shift_note), singleLine = false, minLines = 2,
                 imeAction = ImeAction.Done, onImeAction = { save() },

@@ -55,6 +55,7 @@ import com.tamir.drift.ui.components.PrimaryButton
 import com.tamir.drift.ui.components.ScreenHeader
 import com.tamir.drift.ui.components.SecondaryButton
 import com.tamir.drift.ui.components.SectionHeader
+import com.tamir.drift.ui.components.sourceName
 import com.tamir.drift.ui.deletePatternWithUndo
 import com.tamir.drift.ui.format.Fmt
 import com.tamir.drift.ui.theme.DriftColors
@@ -98,6 +99,8 @@ fun CalibrationScreen(onBack: () -> Unit, prefillTransactionId: Long? = null) {
                 source = TransactionSource.GPAY
             } else if (tx.source == TransactionSource.SMS.name) {
                 source = TransactionSource.SMS
+            } else if (tx.source == TransactionSource.BANK.name) {
+                source = TransactionSource.BANK
             }
         }
     }
@@ -129,6 +132,7 @@ fun CalibrationScreen(onBack: () -> Unit, prefillTransactionId: Long? = null) {
             Text(stringResource(R.string.calib_source), style = DriftType.Label12, color = DriftColors.TextSecondary)
             Chip(stringResource(R.string.source_sms), source == TransactionSource.SMS, { source = TransactionSource.SMS })
             Chip(stringResource(R.string.source_gpay), source == TransactionSource.GPAY, { source = TransactionSource.GPAY })
+            Chip(stringResource(R.string.source_bank_short), source == TransactionSource.BANK, { source = TransactionSource.BANK })
             Spacer(Modifier.weight(1f))
             Text(
                 stringResource(R.string.calib_use_example), style = DriftType.Link12, color = DriftColors.Lime,
@@ -222,7 +226,7 @@ fun CalibrationScreen(onBack: () -> Unit, prefillTransactionId: Long? = null) {
                     Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Column(Modifier.weight(1f)) {
                             Text(p.sample.replace('\n', ' '), style = DriftType.Label12, color = DriftColors.Text, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                            Text(p.source?.let { if (it == TransactionSource.GPAY.name) stringResource(R.string.source_gpay) else stringResource(R.string.source_sms) } ?: "", style = DriftType.Label11, color = DriftColors.TextDim)
+                            Text(p.source?.let { sourceName(it) } ?: "", style = DriftType.Label11, color = DriftColors.TextDim)
                         }
                         Text(
                             stringResource(R.string.delete), style = DriftType.Link12, color = DriftColors.Orange,
@@ -244,6 +248,7 @@ private fun parserLabel(name: String): String {
     return when {
         base == "max-sms" -> stringResource(R.string.calib_parser_sms)
         base == "google-pay" -> stringResource(R.string.calib_parser_gpay)
+        base == "bank" -> stringResource(R.string.calib_parser_bank)
         base.startsWith("user-pattern") -> stringResource(R.string.calib_parser_user)
         base == "generic" -> stringResource(R.string.calib_parser_generic)
         else -> stringResource(R.string.calib_parsed_none)

@@ -61,7 +61,9 @@ data class ShiftSummary(
     /** Minutes from midnight when the shift was entered as start / end; null when entered as hours. */
     val startMinute: Int? = null,
     val endMinute: Int? = null,
+    /** A bonus received for the shift, agorot; counted as income like the wage. */
+    val bonusAgorot: Long = 0L,
 ) {
-    /** The shift's income: wage + travel reimbursement. Every income sum uses this. */
-    val totalAgorot: Long get() = amountAgorot + travelAgorot
+    /** The shift's income: wage + travel reimbursement + bonus. Every income sum uses this. */
+    val totalAgorot: Long get() = amountAgorot + travelAgorot + bonusAgorot
 }

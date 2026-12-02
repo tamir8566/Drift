@@ -10,6 +10,8 @@ enum class TransactionSource {
     GPAY,
     SMS,
     MANUAL,
+    /** A notification of a bank or card app (Pepper and the like). */
+    BANK,
 }
 
 /** Stable category keys. Display names (Hebrew) live in strings.xml and in the Category table. */

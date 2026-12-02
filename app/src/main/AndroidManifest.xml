@@ -15,6 +15,14 @@
         off (allowBackup=false; the extraction rules exclude everything for Android 12+).
         Backups are made only by the user, from settings → "גיבוי".
     -->
+    <!-- Android 11+: lets the settings list the installed apps, to pick a bank app whose notifications are captured. -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+    </queries>
+
     <application
         android:name=".DriftApp"
         android:allowBackup="false"

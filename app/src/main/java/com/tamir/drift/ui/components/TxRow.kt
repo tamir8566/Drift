@@ -19,6 +19,7 @@ import com.tamir.drift.ui.theme.DriftColors
 fun sourceName(source: String): String = when (source) {
     TransactionSource.GPAY.name -> stringResource(R.string.source_gpay)
     TransactionSource.SMS.name -> stringResource(R.string.source_sms)
+    TransactionSource.BANK.name -> stringResource(R.string.source_bank)
     else -> stringResource(R.string.source_manual)
 }
 

@@ -119,6 +119,7 @@ class AllTransactionsViewModel(
                     when (t.source) {
                         TransactionSource.GPAY.name -> R.string.source_gpay
                         TransactionSource.SMS.name -> R.string.source_sms
+                        TransactionSource.BANK.name -> R.string.source_bank
                         else -> R.string.source_manual
                     },
                 )

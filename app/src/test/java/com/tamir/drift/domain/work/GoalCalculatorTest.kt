@@ -53,6 +53,15 @@ class GoalCalculatorTest {
     }
 
     @Test
+    fun `a shift's bonus counts as income in the month and the week`() {
+        val day = LocalDate.of(2026, 12, 8)
+        val withBonus = ShiftSummary(nextId++, 1L, day.toEpochDay(), 8.0, 400_00L, bonusAgorot = 150_00L)
+        assertEquals(550_00L, withBonus.totalAgorot)
+        assertEquals(550_00L, GoalCalculator.earnedIn(listOf(withBonus), java.time.YearMonth.of(2026, 12), day.toEpochDay()))
+        assertEquals(550_00L, GoalCalculator.weekStatus(listOf(withBonus), day, 1_200_00L).incomeAgorot)
+    }
+
+    @Test
     fun `shifts dated after today are not earned yet`() {
         // Today is Tuesday 10 Nov; the shift of Thursday the 12th was entered ahead of time.
         val shifts = listOf(shift(day(2026, 11, 9), 8.0), shift(day(2026, 11, 12), 8.0))

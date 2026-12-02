@@ -2,6 +2,7 @@ package com.tamir.drift
 
 import android.app.Application
 import com.tamir.drift.backup.BackupScheduler
+import com.tamir.drift.capture.BankApps
 import com.tamir.drift.capture.CaptureStatus
 import com.tamir.drift.di.AppGraph
 import com.tamir.drift.notify.DailyCheckScheduler
@@ -23,7 +24,9 @@ class DriftApp : Application() {
         // Reconnect the notification listener if the system left it unbound (e.g. after an update).
         CaptureStatus.requestRebind(this)
         scope.launch {
-            graph.categories.ensureSeeded()
+            graph.categories.ensureSeeded(graph.settings.hiddenCategories())
+            // Bank apps on the phone (Pepper and the like) start being listened to without typing a package name.
+            graph.settings.addDetectedBankAppsOnce(BankApps.findInstalled(this@DriftApp))
             graph.work.ensureSeeded()
             graph.settings.ensureTrackingStart()
             val settings = graph.settings.current()
