@@ -395,6 +395,17 @@
     <string name="shift_total_day">סך הכול ליום</string>
     <string name="shift_breakdown">שכר %1$s ₪ + נסיעות %2$s ₪</string>
     <string name="shift_wage">שכר</string>
+    <string name="widget_quick_shift_title">משמרת מהירה</string>
+    <string name="widget_quick_shift_sub">הוספת משמרת</string>
+    <string name="widget_quick_shift_desc">הוספת משמרת ממסך הבית: עבודה, שעות ובונוס</string>
+    <string name="widget_loading">טוען…</string>
+    <string name="widget_no_jobs">עוד אין עבודה. מוסיפים עבודה באפליקציה, במסך עבודה.</string>
+    <string name="widget_which_job">איזו עבודה</string>
+    <string name="widget_today">היום</string>
+    <string name="widget_yesterday">אתמול</string>
+    <string name="widget_hours">כמה שעות עבדת</string>
+    <string name="widget_daily_job">עבודה בתשלום יומי: נשמר יום עבודה אחד</string>
+    <string name="widget_saved">נשמרה משמרת ב%1$s · %2$s ₪</string>
     <string name="shift_bonus">בונוס (לא חובה)</string>
     <string name="shift_bonus_invalid">סכום לא תקין</string>
     <string name="shift_bonus_total">סה״כ למשמרת עם הבונוס: %1$s ₪</string>
