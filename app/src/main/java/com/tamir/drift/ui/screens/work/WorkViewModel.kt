@@ -24,7 +24,11 @@ import java.time.LocalDate
 import java.time.YearMonth
 import java.time.ZoneId
 
-/** One 2×2 card: a job's month figures and its week income vs the weekly goal. */
+/**
+ * One 2×2 card: a job's figures for the month shown in the calendar. In the current month the bar
+ * is the job's week income vs the weekly goal; in another month (no "this week" there) it is the
+ * job's share of that month's income from all jobs.
+ */
 data class JobCardItem(
     val job: JobEntity,
     /** Hours this month (hourly jobs only; 0 for a daily job). */
@@ -36,12 +40,19 @@ data class JobCardItem(
     /** Week income of the job: wage + travel reimbursement. */
     val weekAmountAgorot: Long,
     val weeklyGoalAgorot: Long,
+    /** The card describes the current month (false: a month paged to in the calendar). */
+    val isCurrentMonth: Boolean = true,
+    /** Income of all jobs in the card's month; the share bar of another month is measured against it. */
+    val allJobsMonthAgorot: Long = 0L,
 ) {
     /**
      * The one value the card's bar draws and its percent prints: this job's income of the
      * Sunday–Saturday week against the weekly income goal (both printed on the card).
      */
     val weekBar: BarValue get() = BarValue.of(weekAmountAgorot, weeklyGoalAgorot)
+
+    /** Another month: the job's part of that month's income. */
+    val shareBar: BarValue get() = BarValue.of(monthAmountAgorot, allJobsMonthAgorot)
 }
 
 data class WorkUiState(
@@ -109,8 +120,15 @@ class WorkViewModel(private val graph: AppGraph) : ViewModel() {
         val inMonth = counted.filter { it.date in first..last }
         val workedDays: Set<Long> = shifts.map { it.date }.toSet()
 
-        val cards = jobs.filter { it.isActive }.map { job ->
-            val mine = inMonth.filter { it.jobId == job.id }
+        // The job cards follow the month shown in the calendar. A month's own figures are facts of
+        // that month, so they count every shift in it through today, also before the tracking start.
+        val isCurrent = calMonth == month
+        val calFirst = calMonth.atDay(1).toEpochDay()
+        val calLast = calMonth.atEndOfMonth().toEpochDay()
+        val inCalMonth = if (isCurrent) inMonth else shifts.filter { it.date in calFirst..calLast && it.date <= todayDay }
+        val allJobsMonth = inCalMonth.sumOf { it.totalAgorot }
+        val cards = jobs.filter { job -> job.isActive || inCalMonth.any { it.jobId == job.id } }.map { job ->
+            val mine = inCalMonth.filter { it.jobId == job.id }
             JobCardItem(
                 job = job,
                 monthHours = if (job.isDaily) 0.0 else mine.sumOf { it.hours },
@@ -118,6 +136,8 @@ class WorkViewModel(private val graph: AppGraph) : ViewModel() {
                 monthAmountAgorot = mine.sumOf { it.totalAgorot },
                 weekAmountAgorot = counted.filter { it.jobId == job.id && week.contains(it.date) }.sumOf { it.totalAgorot },
                 weeklyGoalAgorot = settings.weeklyIncomeGoalAgorot,
+                isCurrentMonth = isCurrent,
+                allJobsMonthAgorot = allJobsMonth,
             )
         }.sortedByDescending { it.monthAmountAgorot }
 

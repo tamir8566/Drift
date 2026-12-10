@@ -336,6 +336,11 @@
     <string name="work_next_month">חודש הבא</string>
     <string name="work_by_job">לפי עבודה</string>
     <string name="work_job_card_meta">%1$s שע׳ החודש</string>
+    <string name="work_by_job_month">לפי עבודה · %1$s</string>
+    <string name="work_job_card_meta_in">%1$s שע׳ ב%2$s</string>
+    <string name="work_job_card_meta_daily_in">%1$d ימים ב%2$s</string>
+    <string name="work_job_card_meta_daily_one_in">יום אחד ב%1$s</string>
+    <string name="work_job_card_share">מתוך %2$s ₪ שהרווחת ב%1$s</string>
     <string name="work_job_card_meta_daily">%1$d ימים החודש</string>
     <string name="work_job_card_meta_daily_one">יום אחד החודש</string>
     <string name="work_shift_day">יום</string>

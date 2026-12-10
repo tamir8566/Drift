@@ -212,7 +212,9 @@ fun WorkScreen(onAddShift: () -> Unit, onAddShiftOn: (LocalDate) -> Unit, onEdit
         // Per-job cards 2×2
         item(key = "jobs") {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                SectionHeader(stringResource(R.string.work_by_job))
+                val cardsMonthName = Fmt.monthName(LocalContext.current, state.calendarMonth.monthValue)
+                val cardsCurrent = state.calendarMonth == state.month
+                SectionHeader(if (cardsCurrent) stringResource(R.string.work_by_job) else stringResource(R.string.work_by_job_month, Fmt.monthLabel(LocalContext.current, state.calendarMonth, withYear = state.calendarMonth.year != state.month.year)))
                 if (state.jobCards.isEmpty() && !state.loading) EmptyNote(stringResource(R.string.work_no_jobs))
                 val shownCards = state.jobCards.take(4)
                 // The travel line is reserved on every card once one job has it, so the cards stay the same height.
@@ -227,14 +229,22 @@ fun WorkScreen(onAddShift: () -> Unit, onAddShiftOn: (LocalDate) -> Unit, onEdit
                                     JobCard(
                                         name = c.job.name,
                                         amountText = stringResource(R.string.amount_with_shekel, Fmt.moneyAgorot(c.monthAmountAgorot)),
-                                        metaText = if (c.job.isDaily) {
-                                            if (c.monthDays == 1) stringResource(R.string.work_job_card_meta_daily_one) else stringResource(R.string.work_job_card_meta_daily, c.monthDays)
-                                        } else {
-                                            stringResource(R.string.work_job_card_meta, ShiftCalculator.formatHours(c.monthHours))
+                                        metaText = when {
+                                            c.isCurrentMonth && c.job.isDaily ->
+                                                if (c.monthDays == 1) stringResource(R.string.work_job_card_meta_daily_one) else stringResource(R.string.work_job_card_meta_daily, c.monthDays)
+                                            c.isCurrentMonth -> stringResource(R.string.work_job_card_meta, ShiftCalculator.formatHours(c.monthHours))
+                                            c.job.isDaily ->
+                                                if (c.monthDays == 1) stringResource(R.string.work_job_card_meta_daily_one_in, cardsMonthName) else stringResource(R.string.work_job_card_meta_daily_in, c.monthDays, cardsMonthName)
+                                            else -> stringResource(R.string.work_job_card_meta_in, ShiftCalculator.formatHours(c.monthHours), cardsMonthName)
                                         },
-                                        // The percent, the bar and this line are one value: the week's income of the job against the weekly goal.
-                                        bar = c.weekBar,
-                                        referenceText = stringResource(R.string.work_job_card_week, Fmt.moneyAgorot(c.weekAmountAgorot), Fmt.moneyAgorot(c.weeklyGoalAgorot)),
+                                        // The percent, the bar and this line are one value: in the current month the week's
+                                        // income of the job against the weekly goal; in another month its share of that month's income.
+                                        bar = if (c.isCurrentMonth) c.weekBar else c.shareBar,
+                                        referenceText = if (c.isCurrentMonth) {
+                                            stringResource(R.string.work_job_card_week, Fmt.moneyAgorot(c.weekAmountAgorot), Fmt.moneyAgorot(c.weeklyGoalAgorot))
+                                        } else {
+                                            stringResource(R.string.work_job_card_share, cardsMonthName, Fmt.moneyAgorot(c.allJobsMonthAgorot))
+                                        },
                                         color = Color(c.job.color),
                                         modifier = Modifier.weight(1f),
                                         onClick = { editingJob = c.job },
