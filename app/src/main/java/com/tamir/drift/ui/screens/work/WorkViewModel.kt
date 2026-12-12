@@ -9,6 +9,7 @@ import com.tamir.drift.data.db.totalAgorot
 import com.tamir.drift.data.repo.Money
 import com.tamir.drift.data.repo.toJobSummaries
 import com.tamir.drift.data.repo.toShiftSummaries
+import com.tamir.drift.data.repo.toSummaries
 import com.tamir.drift.di.AppGraph
 import com.tamir.drift.domain.format.BarValue
 import com.tamir.drift.domain.work.GoalCalculator
@@ -79,6 +80,9 @@ data class WorkUiState(
     val plannedDays: Set<Long> = emptySet(),
     val jobs: List<JobEntity> = emptyList(),
     val jobCards: List<JobCardItem> = emptyList(),
+    /** The month shown in the calendar: income of all jobs, expenses (net), both through today. */
+    val calendarEarnedAgorot: Long = 0L,
+    val calendarSpentAgorot: Long = 0L,
     val recentShifts: List<ShiftEntity> = emptyList(),
     /** How many shifts exist in all (the "כל המשמרות" list shows them). */
     val totalShifts: Int = 0,
@@ -108,8 +112,9 @@ class WorkViewModel(private val graph: AppGraph) : ViewModel() {
         graph.work.jobs,
         graph.work.plannedDays,
         graph.daySettings,
-        calendarMonth,
-    ) { shifts, jobs, planned, settings, calMonth ->
+        combine(calendarMonth, graph.transactions.all) { m, t -> m to t },
+    ) { shifts, jobs, planned, settings, monthAndTxs ->
+        val (calMonth, txs) = monthAndTxs
         val today = LocalDate.now(zone)
         val month = YearMonth.from(today)
         // Tracking start: every total (month, week, hours, job cards) only counts shifts from it on,
@@ -132,6 +137,9 @@ class WorkViewModel(private val graph: AppGraph) : ViewModel() {
         val calLast = calMonth.atEndOfMonth().toEpochDay()
         val inCalMonth = if (isCurrent) inMonth else shifts.filter { it.date in calFirst..calLast && it.date <= todayDay }
         val allJobsMonth = inCalMonth.sumOf { it.totalAgorot }
+        // The calendar month's money: earned (all jobs), spent (expenses net, through today), saved = the difference.
+        val endOfToday = today.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
+        val spentCalMonth = GoalCalculator.spentIn(txs.toSummaries(), calMonth, zone, endOfToday)
         val cards = jobs.filter { job -> job.isActive || inCalMonth.any { it.jobId == job.id } }.map { job ->
             val mine = inCalMonth.filter { it.jobId == job.id }
             JobCardItem(
@@ -168,6 +176,8 @@ class WorkViewModel(private val graph: AppGraph) : ViewModel() {
             plannedDays = planned.map { it.date }.toSet() - workedDays,
             jobs = jobs,
             jobCards = cards,
+            calendarEarnedAgorot = allJobsMonth,
+            calendarSpentAgorot = spentCalMonth,
             recentShifts = shifts.take(RECENT_SHIFTS),
             totalShifts = shifts.size,
             shiftsByDay = shifts.groupBy { it.date },

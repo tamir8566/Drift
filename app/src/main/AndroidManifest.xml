@@ -72,6 +72,32 @@
             android:windowSoftInputMode="adjustResize"
             android:theme="@style/Theme.Drift.Window" />
 
+        <!-- Home-screen widget "משמרת קבועה": its setup window, and the widget (a tap adds the fixed shift for today). -->
+        <activity
+            android:name=".widget.FixedShiftConfigActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:taskAffinity=".fixedshift"
+            android:screenOrientation="portrait"
+            android:windowSoftInputMode="adjustResize"
+            android:theme="@style/Theme.Drift.Window">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
+
+        <receiver
+            android:name=".widget.FixedShiftWidget"
+            android:exported="true"
+            android:label="@string/widget_fixed_title">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/fixed_shift_widget_info" />
+        </receiver>
+
         <receiver
             android:name=".widget.QuickShiftWidget"
             android:exported="true"

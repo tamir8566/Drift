@@ -225,6 +225,23 @@ fun WorkScreen(onAddShift: () -> Unit, onAddShiftOn: (LocalDate) -> Unit, onEdit
             }
         }
 
+        // The calendar month's money: earned, spent, saved.
+        item(key = "calendar-month-money") {
+            val name = Fmt.monthName(LocalContext.current, state.calendarMonth.monthValue)
+            val saved = state.calendarEarnedAgorot - state.calendarSpentAgorot
+            StatTriplet(
+                listOf(
+                    Stat(stringResource(R.string.work_cal_earned, name), stringResource(R.string.amount_with_shekel, Fmt.moneyAgorot(state.calendarEarnedAgorot)), DriftColors.Lime),
+                    Stat(stringResource(R.string.work_cal_spent, name), stringResource(R.string.amount_with_shekel, Fmt.moneyAgorot(state.calendarSpentAgorot))),
+                    Stat(
+                        stringResource(R.string.work_cal_saved, name),
+                        stringResource(R.string.amount_with_shekel, (if (saved < 0) "−" else "") + Fmt.moneyAgorot(kotlin.math.abs(saved))),
+                        if (saved >= 0) DriftColors.Teal else DriftColors.Orange,
+                    ),
+                ),
+            )
+        }
+
         // Per-job cards 2×2
         item(key = "jobs") {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
