@@ -328,9 +328,11 @@ fun WorkScreen(onAddShift: () -> Unit, onAddShiftOn: (LocalDate) -> Unit, onEdit
         )
     }
     editingJob?.let { job ->
-        JobDialog(title = stringResource(R.string.edit), job = job, isMain = job.id == state.mainJobId, onDismiss = { editingJob = null }) { name, payType, rate, mult, travel, main, color ->
-            vm.updateJob(job, name, payType, rate, mult, travel, main, color); editingJob = null
-        }
+        JobDialog(title = stringResource(R.string.edit), job = job, isMain = job.id == state.mainJobId, onDismiss = { editingJob = null },
+            onSave = { name, payType, rate, mult, travel, main, color ->
+                vm.updateJob(job, name, payType, rate, mult, travel, main, color); editingJob = null
+            },
+        )
     }
     openDay?.let { day ->
         val shifts = state.shiftsByDay[day.toEpochDay()].orEmpty()
