@@ -53,9 +53,11 @@ class WorkRepository(private val context: Context, private val db: DriftDatabase
         rateAgorot: Long,
         shabbatMultiplier: Double,
         travelPerShiftAgorot: Long = 0L,
+        /** Chosen in the job dialog; null = the first palette color no other job uses. */
+        chosenColor: Long? = null,
     ): Long {
         val used = db.jobs().getAll().map { it.color }
-        val color = PALETTE.firstOrNull { it !in used } ?: PALETTE[used.size % PALETTE.size]
+        val color = chosenColor ?: PALETTE.firstOrNull { it !in used } ?: PALETTE[used.size % PALETTE.size]
         return db.jobs().insert(
             JobEntity(
                 name = name.trim(),
@@ -197,7 +199,11 @@ class WorkRepository(private val context: Context, private val db: DriftDatabase
         const val SEED_RATE_AGOROT = 40_00L
 
         /** Palette only (PRD): lime, teal, orange and their softer variants. */
-        val PALETTE: List<Long> = listOf(0xFFC5F36FL, 0xFF2EE6C5L, 0xFFFFB26BL, 0x99C5F36FL, 0x992EE6C5L, 0x99FFB26BL)
+        /** Job colors: clearly different from each other, so jobs are told apart in the calendar. */
+        val PALETTE: List<Long> = listOf(
+            0xFFC5F36FL, 0xFF2EE6C5L, 0xFFFFB26BL, 0xFFFF7EB6L, 0xFFB49CFFL,
+            0xFF6BB7FFL, 0xFFFFE066L, 0xFFFF6B6BL, 0xFF5BD38AL, 0xFFE8EEEAL,
+        )
     }
 }
 

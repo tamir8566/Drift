@@ -335,6 +335,7 @@
     <string name="work_prev_month">חודש קודם</string>
     <string name="work_next_month">חודש הבא</string>
     <string name="work_by_job">לפי עבודה</string>
+    <string name="work_job_color">צבע</string>
     <string name="work_job_card_meta">%1$s שע׳ החודש</string>
     <string name="work_by_job_month">לפי עבודה · %1$s</string>
     <string name="work_job_card_meta_in">%1$s שע׳ ב%2$s</string>

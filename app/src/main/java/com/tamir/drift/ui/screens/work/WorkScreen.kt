@@ -1,6 +1,15 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
 package com.tamir.drift.ui.screens.work
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.FlowRow
+import com.tamir.drift.data.repo.WorkRepository
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -181,6 +190,7 @@ fun WorkScreen(onAddShift: () -> Unit, onAddShiftOn: (LocalDate) -> Unit, onEdit
                         workedDays = state.workedDays,
                         plannedDays = state.plannedDays,
                         today = state.today,
+                        dayInfo = state.calendarDays.mapValues { (_, d) -> d.jobColors to Fmt.moneyAgorot(d.totalAgorot) },
                         onDayClick = { date ->
                             val shifts = state.shiftsByDay[date.toEpochDay()].orEmpty()
                             when {
@@ -200,8 +210,14 @@ fun WorkScreen(onAddShift: () -> Unit, onAddShiftOn: (LocalDate) -> Unit, onEdit
                         onPrevMonth = { vm.previousMonth() },
                         onNextMonth = { vm.nextMonth() },
                     )
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                        LegendDot(stringResource(R.string.work_legend_worked), DriftColors.Lime)
+                    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        // One entry per job that has a shift in the shown month, in the job's color.
+                        val first = state.calendarMonth.atDay(1).toEpochDay()
+                        val last = state.calendarMonth.atEndOfMonth().toEpochDay()
+                        val monthJobs = state.shiftsByDay.filterKeys { it in first..last }.values.flatten().map { it.jobId }.distinct()
+                            .mapNotNull { state.jobsById[it] }
+                        if (monthJobs.isEmpty()) LegendDot(stringResource(R.string.work_legend_worked), DriftColors.Lime)
+                        monthJobs.forEach { j -> LegendDot(j.name, Color(j.color)) }
                         LegendDot(stringResource(R.string.work_legend_planned), DriftColors.Lime, ring = true)
                     }
                     Text(stringResource(R.string.work_calendar_hint), style = DriftType.Label11, color = DriftColors.TextDim, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -304,13 +320,16 @@ fun WorkScreen(onAddShift: () -> Unit, onAddShiftOn: (LocalDate) -> Unit, onEdit
 
     if (showNewJob) {
         // The very first active job is the main one by itself.
-        JobDialog(title = stringResource(R.string.work_add_job), job = null, isMain = state.jobs.none { it.isActive }, onDismiss = { showNewJob = false }) { name, payType, rate, mult, travel, main ->
-            vm.addJob(name, payType, rate, mult, travel, main); showNewJob = false
-        }
+        val used = state.jobs.map { it.color }
+        JobDialog(
+            title = stringResource(R.string.work_add_job), job = null, isMain = state.jobs.none { it.isActive }, onDismiss = { showNewJob = false },
+            onSave = { name, payType, rate, mult, travel, main, color -> vm.addJob(name, payType, rate, mult, travel, main, color); showNewJob = false },
+            defaultColor = WorkRepository.PALETTE.firstOrNull { it !in used } ?: WorkRepository.PALETTE.first(),
+        )
     }
     editingJob?.let { job ->
-        JobDialog(title = stringResource(R.string.edit), job = job, isMain = job.id == state.mainJobId, onDismiss = { editingJob = null }) { name, payType, rate, mult, travel, main ->
-            vm.updateJob(job, name, payType, rate, mult, travel, main); editingJob = null
+        JobDialog(title = stringResource(R.string.edit), job = job, isMain = job.id == state.mainJobId, onDismiss = { editingJob = null }) { name, payType, rate, mult, travel, main, color ->
+            vm.updateJob(job, name, payType, rate, mult, travel, main, color); editingJob = null
         }
     }
     openDay?.let { day ->
@@ -443,7 +462,9 @@ private fun JobDialog(
     /** Whether this job is the main one right now (marked, or picked automatically). */
     isMain: Boolean,
     onDismiss: () -> Unit,
-    onSave: (String, PayType, Double, Double, Double, Boolean) -> Unit,
+    onSave: (String, PayType, Double, Double, Double, Boolean, Long) -> Unit,
+    /** The color a new job starts with (the first one no other job uses). */
+    defaultColor: Long = WorkRepository.PALETTE.first(),
 ) {
     val context = LocalContext.current
     var name by remember { mutableStateOf(job?.name ?: "") }
@@ -457,6 +478,7 @@ private fun JobDialog(
     // Explicit choice: a job either pays travel (amount required) or is marked as paying none.
     var hasTravel by remember { mutableStateOf(job?.let { it.travelPerShiftAgorot > 0L } ?: false) }
     var main by remember { mutableStateOf(isMain) }
+    var color by remember { mutableStateOf(job?.color ?: defaultColor) }
     val nameFocus = remember { FocusRequester() }
     val rate = when (payType) {
         PayType.HOURLY -> hourlyRate
@@ -475,7 +497,7 @@ private fun JobDialog(
         title = title,
         onDismiss = onDismiss,
         confirmText = stringResource(R.string.save),
-        onConfirm = { if (valid && rateValue != null && multValue != null && travelValue != null) onSave(name.trim(), payType, rateValue, multValue, travelValue, main) },
+        onConfirm = { if (valid && rateValue != null && multValue != null && travelValue != null) onSave(name.trim(), payType, rateValue, multValue, travelValue, main, color) },
         dismissText = stringResource(R.string.cancel),
         confirmEnabled = valid,
     ) {
@@ -483,6 +505,17 @@ private fun JobDialog(
         DriftTextField(name, { name = it }, stringResource(R.string.work_job_name), focusRequester = nameFocus)
         // A new job opens ready for typing in its first empty field; an existing one is left as it is.
         FocusOnOpen(nameFocus, enabled = job == null)
+        // The job's color: its dots in the calendar and its card.
+        Text(stringResource(R.string.work_job_color), style = DriftType.Label12, color = DriftColors.TextSecondary)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            WorkRepository.PALETTE.forEach { c ->
+                Box(
+                    Modifier.size(28.dp).clip(CircleShape).background(Color(c))
+                        .then(if (c == color) Modifier.border(2.dp, DriftColors.Text, CircleShape) else Modifier)
+                        .clickable { color = c },
+                )
+            }
+        }
         Text(stringResource(R.string.work_pay_type), style = DriftType.Label12, color = DriftColors.TextSecondary)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Chip(stringResource(R.string.work_pay_hourly), payType == PayType.HOURLY, onClick = { payType = PayType.HOURLY })

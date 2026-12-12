@@ -37,6 +37,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.tamir.drift.R
 import com.tamir.drift.domain.format.BarValue
 import com.tamir.drift.domain.work.MonthSavingHistory
@@ -174,6 +175,8 @@ fun MonthCalendar(
     workedDays: Set<Long>,
     plannedDays: Set<Long>,
     today: LocalDate,
+    /** Day (epoch) → dot colors (one per job) and the day's income, printed above the number. */
+    dayInfo: Map<Long, Pair<List<Long>, String>> = emptyMap(),
     onDayClick: (LocalDate) -> Unit,
     onPrevMonth: () -> Unit,
     onNextMonth: () -> Unit,
@@ -213,6 +216,8 @@ fun MonthCalendar(
                             day = dayNumber,
                             worked = epoch in workedDays,
                             planned = epoch in plannedDays,
+                            dotColors = dayInfo[epoch]?.first.orEmpty(),
+                            amount = dayInfo[epoch]?.second,
                             isToday = date == today,
                             onClick = { onDayClick(date) },
                             modifier = Modifier.weight(1f),
@@ -225,7 +230,16 @@ fun MonthCalendar(
 }
 
 @Composable
-private fun DayCell(day: Int, worked: Boolean, planned: Boolean, isToday: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun DayCell(
+    day: Int,
+    worked: Boolean,
+    planned: Boolean,
+    isToday: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    dotColors: List<Long> = emptyList(),
+    amount: String? = null,
+) {
     Box(modifier.aspectRatio(1f).padding(3.dp), contentAlignment = Alignment.Center) {
         var m = Modifier
             .fillMaxHeight()
@@ -234,7 +248,12 @@ private fun DayCell(day: Int, worked: Boolean, planned: Boolean, isToday: Boolea
         if (planned) m = m.border(1.dp, DriftColors.Lime, CircleShape)
         m = m.clickable(interactionSource = remember { MutableInteractionSource() }, indication = ripple(color = DriftColors.Lime), onClick = onClick)
         Box(m, contentAlignment = Alignment.Center) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                // The day's income above the number (kept as an empty line on other days, so the numbers line up).
+                Text(
+                    amount ?: "", style = DriftType.Label11.copy(fontSize = 9.sp, lineHeight = 10.sp), color = DriftColors.TextSecondary,
+                    maxLines = 1, softWrap = false,
+                )
                 Text(
                     day.toString(), style = DriftType.Label12,
                     color = when {
@@ -244,7 +263,14 @@ private fun DayCell(day: Int, worked: Boolean, planned: Boolean, isToday: Boolea
                     },
                     maxLines = 1,
                 )
-                Box(Modifier.size(5.dp).background(if (worked) DriftColors.Lime else Color.Transparent, CircleShape))
+                // One dot per job worked that day, in the job's color.
+                Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                    if (dotColors.isEmpty()) {
+                        Box(Modifier.size(5.dp).background(if (worked) DriftColors.Lime else Color.Transparent, CircleShape))
+                    } else {
+                        dotColors.take(3).forEach { c -> Box(Modifier.size(5.dp).background(Color(c), CircleShape)) }
+                    }
+                }
             }
         }
     }

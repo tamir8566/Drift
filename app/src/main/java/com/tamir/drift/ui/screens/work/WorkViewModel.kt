@@ -55,6 +55,9 @@ data class JobCardItem(
     val shareBar: BarValue get() = BarValue.of(monthAmountAgorot, allJobsMonthAgorot)
 }
 
+/** A calendar day with shifts: one dot per job (in the job's color) and the day's income. */
+data class CalendarDay(val jobColors: List<Long>, val totalAgorot: Long)
+
 data class WorkUiState(
     val loading: Boolean = true,
     /** The month of the big numbers (always the current one). */
@@ -71,6 +74,8 @@ data class WorkUiState(
     val hoursMonth: Double = 0.0,
     val shiftsMonth: Int = 0,
     val workedDays: Set<Long> = emptySet(),
+    /** Every day with a shift → its jobs' colors and income (wage + travel + bonus). */
+    val calendarDays: Map<Long, CalendarDay> = emptyMap(),
     val plannedDays: Set<Long> = emptySet(),
     val jobs: List<JobEntity> = emptyList(),
     val jobCards: List<JobCardItem> = emptyList(),
@@ -152,6 +157,13 @@ class WorkViewModel(private val graph: AppGraph) : ViewModel() {
             hoursMonth = GoalCalculator.hourlyHoursIn(summaries, jobs.toJobSummaries(), month),
             shiftsMonth = inMonth.size,
             workedDays = workedDays,
+            calendarDays = shifts.groupBy { it.date }.mapValues { (_, list) ->
+                val byJob = jobs.associateBy { it.id }
+                CalendarDay(
+                    jobColors = list.map { it.jobId }.distinct().map { byJob[it]?.color ?: 0xFF8FA89BL },
+                    totalAgorot = list.sumOf { it.totalAgorot },
+                )
+            },
             // The planned ring is for days without a shift: a worked day shows its dot only.
             plannedDays = planned.map { it.date }.toSet() - workedDays,
             jobs = jobs,
@@ -192,9 +204,9 @@ class WorkViewModel(private val graph: AppGraph) : ViewModel() {
      * [rateShekels] is per hour or per day according to [payType]; [travelShekels] is the reimbursement
      * per shift (0 = none). [main] marks the new job as the main one (and unmarks every other).
      */
-    fun addJob(name: String, payType: PayType, rateShekels: Double, multiplier: Double, travelShekels: Double, main: Boolean) {
+    fun addJob(name: String, payType: PayType, rateShekels: Double, multiplier: Double, travelShekels: Double, main: Boolean, color: Long) {
         viewModelScope.launch {
-            val id = graph.work.addJob(name, payType, Money.toAgorot(rateShekels), multiplier, Money.toAgorot(travelShekels))
+            val id = graph.work.addJob(name, payType, Money.toAgorot(rateShekels), multiplier, Money.toAgorot(travelShekels), color)
             if (main) graph.work.setMainJob(id)
         }
     }
@@ -204,7 +216,7 @@ class WorkViewModel(private val graph: AppGraph) : ViewModel() {
      * and travel stored on them. [main] on marks this job as the main one (exactly one main);
      * off removes its mark, and the automatic choice applies again.
      */
-    fun updateJob(job: JobEntity, name: String, payType: PayType, rateShekels: Double, multiplier: Double, travelShekels: Double, main: Boolean) {
+    fun updateJob(job: JobEntity, name: String, payType: PayType, rateShekels: Double, multiplier: Double, travelShekels: Double, main: Boolean, color: Long) {
         val rate = Money.toAgorot(rateShekels)
         viewModelScope.launch {
             graph.work.updateJob(
@@ -215,6 +227,7 @@ class WorkViewModel(private val graph: AppGraph) : ViewModel() {
                     dailyRateAgorot = if (payType == PayType.DAILY) rate else 0L,
                     shabbatMultiplier = multiplier,
                     travelPerShiftAgorot = Money.toAgorot(travelShekels).coerceAtLeast(0L),
+                    color = color,
                 ),
             )
             if (main) graph.work.setMainJob(job.id) else graph.work.clearMainJob(job.id)
