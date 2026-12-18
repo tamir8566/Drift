@@ -43,6 +43,7 @@ import com.tamir.drift.domain.money.AmountInput
 import com.tamir.drift.domain.work.JobPicker
 import com.tamir.drift.domain.work.PayType
 import com.tamir.drift.domain.work.QuickShift
+import com.tamir.drift.domain.work.ShabbatTimes
 import com.tamir.drift.domain.work.ShiftCalculator
 import com.tamir.drift.ui.LocalAppGraph
 import com.tamir.drift.ui.announceShiftSaved
@@ -263,7 +264,14 @@ fun AddShiftScreen(shiftId: Long?, onDone: () -> Unit, initialEpochDay: Long? = 
     val dailyRate = payRate.rateAgorot
     val multiplier = payRate.multiplier
     val keptStoredRate = edited != null && storedRate != null && payRate == storedRate && storedRate != currentRate
-    val computedAgorot = ShiftCalculator.amount(payType, hours ?: 0.0, payRate, shabbat)
+    // Start and end on an hourly job: the hours inside Shabbat are found from the clock, no switch.
+    val timedEntry = !daily && mode == MODE_TIMES
+    val clockStart = if (timedEntry) startMin else null
+    val clockEnd = if (timedEntry) endMin else null
+    val autoShabbat = ShiftCalculator.isTimed(payType, dateValue, clockStart, clockEnd)
+    val shabbatHoursIn = ShiftCalculator.shabbatHours(payType, dateValue, clockStart, clockEnd).coerceAtMost(hours ?: 0.0)
+    val shabbatWindow = if (timedEntry) dateValue?.let { ShabbatTimes.windowAround(it) } else null
+    val computedAgorot = ShiftCalculator.pay(payType, hours ?: 0.0, payRate, shabbat, dateValue, clockStart, clockEnd)
     val manualValue = AmountInput.parse(amountText)
     val manualAgorot = if (manual) manualValue?.let { Money.toAgorot(it) } else null
     val shownAmount = if (manual) amountText else Fmt.fieldAmount(computedAgorot)
@@ -414,7 +422,29 @@ fun AddShiftScreen(shiftId: Long?, onDone: () -> Unit, initialEpochDay: Long? = 
                 )
             }
 
-            SwitchRow(stringResource(R.string.shift_shabbat_rate), shabbat, { shabbat = it; shabbatTouched = true; dirty = true })
+            if (timedEntry) {
+                // Start and end given: the Shabbat hours are worked out from the clock.
+                if (autoShabbat) {
+                    Text(
+                        if (shabbatHoursIn > 0.0) stringResource(R.string.shift_shabbat_auto, ShiftCalculator.formatHours(shabbatHoursIn))
+                        else stringResource(R.string.shift_shabbat_none),
+                        style = DriftType.Label13,
+                        color = if (shabbatHoursIn > 0.0) DriftColors.Lime else DriftColors.TextSecondary,
+                    )
+                }
+                if (shabbatWindow != null) {
+                    Text(
+                        stringResource(
+                            R.string.shift_shabbat_window,
+                            ShiftCalculator.formatClock(shabbatWindow.entry.hour * 60 + shabbatWindow.entry.minute),
+                            ShiftCalculator.formatClock(shabbatWindow.exit.hour * 60 + shabbatWindow.exit.minute),
+                        ),
+                        style = DriftType.Label11, color = DriftColors.TextDim, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            } else {
+                SwitchRow(stringResource(R.string.shift_shabbat_rate), shabbat, { shabbat = it; shabbatTouched = true; dirty = true })
+            }
 
             // Travel reimbursement: only for a job that pays it (or a shift that already carries one).
             if (showTravel) {
@@ -477,6 +507,11 @@ fun AddShiftScreen(shiftId: Long?, onDone: () -> Unit, initialEpochDay: Long? = 
                     val formula = when {
                         daily && shabbat -> stringResource(R.string.shift_amount_formula_daily_shabbat, Fmt.moneyExact(dailyRate), ShiftCalculator.formatHours(multiplier))
                         daily -> stringResource(R.string.shift_amount_formula_daily, Fmt.moneyExact(dailyRate))
+                        autoShabbat && shabbatHoursIn > 0.0 -> stringResource(
+                            R.string.shift_amount_formula_timed_shabbat, ShiftCalculator.formatHours(hours ?: 0.0), Fmt.moneyExact(rate),
+                            ShiftCalculator.formatHours(shabbatHoursIn), ShiftCalculator.formatHours(multiplier),
+                        )
+                        autoShabbat -> stringResource(R.string.shift_amount_formula, ShiftCalculator.formatHours(hours ?: 0.0), Fmt.moneyExact(rate))
                         shabbat -> stringResource(R.string.shift_amount_formula_shabbat, ShiftCalculator.formatHours(hours ?: 0.0), Fmt.moneyExact(rate), ShiftCalculator.formatHours(multiplier))
                         else -> stringResource(R.string.shift_amount_formula, ShiftCalculator.formatHours(hours ?: 0.0), Fmt.moneyExact(rate))
                     }

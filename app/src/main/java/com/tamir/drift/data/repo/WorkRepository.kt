@@ -105,14 +105,15 @@ class WorkRepository(private val context: Context, private val db: DriftDatabase
         val job = db.jobs().getById(jobId)
         val payType = job?.pay ?: PayType.HOURLY
         val rate = job.currentRate()
-        val amount = manualAmountAgorot ?: ShiftCalculator.amount(payType, hours, rate, isShabbatRate)
+        val amount = manualAmountAgorot ?: ShiftCalculator.pay(payType, hours, rate, isShabbatRate, date, startTime, endTime)
+        val shabbatFlag = ShiftCalculator.shabbatFlag(payType, isShabbatRate, date, startTime, endTime)
         val shift = ShiftEntity(
             jobId = jobId,
             date = date.toEpochDay(),
             startTime = startTime,
             endTime = endTime,
             hours = hours,
-            isShabbatRate = isShabbatRate,
+            isShabbatRate = shabbatFlag,
             amountAgorot = amount,
             manualAmount = manualAmountAgorot != null,
             note = note?.takeIf { it.isNotBlank() },
@@ -157,7 +158,8 @@ class WorkRepository(private val context: Context, private val db: DriftDatabase
             sameJob = jobId == existing.jobId,
             sameHours = ShiftCalculator.sameHours(hours, existing.hours),
         )
-        val amount = manualAmountAgorot ?: ShiftCalculator.amount(payType, hours, rate, isShabbatRate)
+        val amount = manualAmountAgorot ?: ShiftCalculator.pay(payType, hours, rate, isShabbatRate, date, startTime, endTime)
+        val shabbatFlag = ShiftCalculator.shabbatFlag(payType, isShabbatRate, date, startTime, endTime)
         // Keep a rate on the shift only when it is a real one (the job exists, or it was stored before).
         val keepRate = job != null || existing.rateAgorotAtShift != null
         val updated = existing.copy(
@@ -166,7 +168,7 @@ class WorkRepository(private val context: Context, private val db: DriftDatabase
             startTime = startTime,
             endTime = endTime,
             hours = hours,
-            isShabbatRate = isShabbatRate,
+            isShabbatRate = shabbatFlag,
             amountAgorot = amount,
             manualAmount = manualAmountAgorot != null,
             note = note?.takeIf { it.isNotBlank() },

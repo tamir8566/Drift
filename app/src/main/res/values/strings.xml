@@ -390,6 +390,10 @@
     <string name="shift_hours">שעות</string>
     <string name="shift_shabbat_rate">תעריף שבת</string>
     <string name="shift_amount">סכום</string>
+    <string name="shift_amount_formula_timed_shabbat">%1$s שע׳ × %2$s ₪ · מתוכן %3$s שע׳ בשבת × %4$s</string>
+    <string name="shift_shabbat_auto">%1$s שע׳ בתעריף שבת</string>
+    <string name="shift_shabbat_none">בלי שעות שבת</string>
+    <string name="shift_shabbat_window">שבת נכנסת %1$s ויוצאת %2$s, תעריף שבת מחושב לבד</string>
     <string name="shift_amount_formula">%1$s שע׳ × %2$s ₪</string>
     <string name="shift_amount_formula_shabbat">%1$s שע׳ × %2$s ₪ × %3$s</string>
     <string name="shift_daily_label">יום עבודה · %1$s ₪</string>

@@ -1,5 +1,6 @@
 package com.tamir.drift.domain.work
 
+import java.time.LocalDate
 import kotlin.math.abs
 import kotlin.math.roundToLong
 
@@ -59,6 +60,45 @@ object ShiftCalculator {
         PayType.HOURLY -> amount(hours, rate.rateAgorot, isShabbatRate, rate.multiplier)
         PayType.DAILY -> dailyAmount(rate.rateAgorot, isShabbatRate, rate.multiplier)
     }
+
+    /**
+     * Hours of a shift that fall inside Shabbat ([ShabbatTimes]): only for an hourly shift entered
+     * with start and end on a known date; 0 otherwise (a shift entered as a number of hours has no
+     * clock times, so its Shabbat rate is the switch's, for the whole shift).
+     */
+    fun shabbatHours(payType: PayType, date: LocalDate?, startMinute: Int?, endMinute: Int?): Double =
+        if (payType == PayType.HOURLY && date != null && startMinute != null && endMinute != null) {
+            ShabbatTimes.shabbatHours(date, startMinute, endMinute)
+        } else 0.0
+
+    /** True when the Shabbat rate is worked out from the clock times rather than from the switch. */
+    fun isTimed(payType: PayType, date: LocalDate?, startMinute: Int?, endMinute: Int?): Boolean =
+        payType == PayType.HOURLY && date != null && startMinute != null && endMinute != null
+
+    /**
+     * The pay of a shift. Hourly with start and end: the hours inside Shabbat are paid × the
+     * multiplier and the rest at the normal rate, whatever [isShabbatRate] says. Otherwise as
+     * [amount] (the switch applies to the whole shift or day).
+     */
+    fun pay(
+        payType: PayType,
+        hours: Double,
+        rate: RateSnapshot,
+        isShabbatRate: Boolean,
+        date: LocalDate?,
+        startMinute: Int?,
+        endMinute: Int?,
+    ): Long {
+        if (!isTimed(payType, date, startMinute, endMinute)) return amount(payType, hours, rate, isShabbatRate)
+        if (hours <= 0.0 || rate.rateAgorot <= 0L) return 0L
+        val inShabbat = shabbatHours(payType, date, startMinute, endMinute).coerceIn(0.0, hours)
+        return (((hours - inShabbat) + inShabbat * rate.multiplier) * rate.rateAgorot).roundToLong()
+    }
+
+    /** The Shabbat flag stored on a shift: from the clock times when there are any, else the switch. */
+    fun shabbatFlag(payType: PayType, isShabbatRate: Boolean, date: LocalDate?, startMinute: Int?, endMinute: Int?): Boolean =
+        if (isTimed(payType, date, startMinute, endMinute)) shabbatHours(payType, date, startMinute, endMinute) > 0.0
+        else isShabbatRate
 
     /** The stored amount of an hourly shift: the manual override when the user typed one, else the computed value. */
     fun resolve(

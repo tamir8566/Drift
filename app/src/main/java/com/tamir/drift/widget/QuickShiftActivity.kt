@@ -47,6 +47,8 @@ import com.tamir.drift.di.AppGraph
 import com.tamir.drift.domain.money.AmountInput
 import com.tamir.drift.domain.work.JobPicker
 import com.tamir.drift.domain.work.QuickShift
+import com.tamir.drift.domain.work.ShabbatTimes
+import com.tamir.drift.domain.work.ShiftCalculator
 import com.tamir.drift.ui.LocalAppGraph
 import com.tamir.drift.ui.components.Chip
 import com.tamir.drift.ui.components.DriftTextField
@@ -94,6 +96,10 @@ private fun QuickShiftWindow(onClose: () -> Unit) {
     var yesterday by remember { mutableStateOf(false) }
     var jobId by remember { mutableStateOf<Long?>(null) }
     var hoursText by remember { mutableStateOf("") }
+    // Number of hours, or start and end (then the Shabbat hours are worked out from the clock).
+    var timesMode by remember { mutableStateOf(false) }
+    var startText by remember { mutableStateOf("") }
+    var endText by remember { mutableStateOf("") }
     var bonusText by remember { mutableStateOf("") }
     var saving by remember { mutableStateOf(false) }
     val hoursFocus = remember { FocusRequester() }
@@ -107,12 +113,31 @@ private fun QuickShiftWindow(onClose: () -> Unit) {
         if (jobs != null && shifts != null && jobId == null) {
             val id = JobPicker.defaultJobId(date, jobs, shifts) ?: jobs.firstOrNull()?.id
             jobId = id
-            jobs.firstOrNull { it.id == id }?.let { job -> hoursText = lastHours(job.id, jobs, shifts) }
+            jobs.firstOrNull { it.id == id }?.let { job ->
+                hoursText = lastHours(job.id, jobs, shifts)
+                QuickShift.template(job, shifts)?.let { t ->
+                    val a = t.startMinute
+                    val b = t.endMinute
+                    if (a != null && b != null) {
+                        timesMode = true
+                        startText = ShiftCalculator.formatClock(a)
+                        endText = ShiftCalculator.formatClock(b)
+                    }
+                }
+            }
         }
     }
 
     val job = jobs?.firstOrNull { it.id == jobId }
-    val hours = if (job?.isDaily == true) 0.0 else AmountInput.parse(hoursText)?.takeIf { it > 0.0 && it <= 24.0 }
+    val startMin = ShiftCalculator.parseClock(startText)
+    val endMin = ShiftCalculator.parseClock(endText)
+    val timed = timesMode && job?.isDaily != true
+    val hours = when {
+        job?.isDaily == true -> 0.0
+        timed -> if (startMin != null && endMin != null) ShiftCalculator.hoursBetween(startMin, endMin) else null
+        else -> AmountInput.parse(hoursText)?.takeIf { it > 0.0 && it <= 24.0 }
+    }
+    val shabbatHoursIn = if (timed && startMin != null && endMin != null) ShabbatTimes.shabbatHours(date, startMin, endMin) else 0.0
     val bonusValue = AmountInput.parse(bonusText)
     val bonusOk = bonusText.isBlank() || (bonusValue != null && bonusValue >= 0.0)
     val valid = job != null && hours != null && bonusOk && !saving
@@ -153,11 +178,40 @@ private fun QuickShiftWindow(onClose: () -> Unit) {
                 if (job?.isDaily == true) {
                     Text(stringResource(R.string.widget_daily_job), style = DriftType.Label12, color = DriftColors.TextSecondary)
                 } else {
-                    DriftTextField(
-                        hoursText, { hoursText = it }, stringResource(R.string.widget_hours), keyboardType = KeyboardType.Decimal,
-                        isError = hoursText.isNotBlank() && hours == null, imeAction = ImeAction.Next, focusRequester = hoursFocus,
-                    )
-                    FocusOnOpen(hoursFocus, enabled = jobs.size == 1)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Chip(stringResource(R.string.shift_mode_hours), !timesMode, { timesMode = false })
+                        Chip(stringResource(R.string.shift_mode_times), timesMode, { timesMode = true })
+                    }
+                    if (timesMode) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            DriftTextField(
+                                startText, { startText = it }, stringResource(R.string.shift_start), modifier = Modifier.weight(1f),
+                                placeholder = "09:00", keyboardType = KeyboardType.Number,
+                                isError = startText.isNotBlank() && startMin == null, imeAction = ImeAction.Next,
+                                onFocusLost = { ShiftCalculator.normalizeClock(startText)?.let { startText = it } },
+                            )
+                            DriftTextField(
+                                endText, { endText = it }, stringResource(R.string.shift_end), modifier = Modifier.weight(1f),
+                                placeholder = "17:00", keyboardType = KeyboardType.Number,
+                                isError = endText.isNotBlank() && endMin == null, imeAction = ImeAction.Next,
+                                onFocusLost = { ShiftCalculator.normalizeClock(endText)?.let { endText = it } },
+                            )
+                        }
+                        if (hours != null) {
+                            Text(
+                                stringResource(R.string.work_hours_value, ShiftCalculator.formatHours(hours)) +
+                                    if (shabbatHoursIn > 0.0) " · " + stringResource(R.string.shift_shabbat_auto, ShiftCalculator.formatHours(shabbatHoursIn)) else "",
+                                style = DriftType.Label12,
+                                color = if (shabbatHoursIn > 0.0) DriftColors.Lime else DriftColors.TextSecondary,
+                            )
+                        }
+                    } else {
+                        DriftTextField(
+                            hoursText, { hoursText = it }, stringResource(R.string.widget_hours), keyboardType = KeyboardType.Decimal,
+                            isError = hoursText.isNotBlank() && hours == null, imeAction = ImeAction.Next, focusRequester = hoursFocus,
+                        )
+                        FocusOnOpen(hoursFocus, enabled = jobs.size == 1)
+                    }
                 }
                 DriftTextField(
                     bonusText, { bonusText = it }, stringResource(R.string.shift_bonus), keyboardType = KeyboardType.Decimal,
@@ -171,7 +225,8 @@ private fun QuickShiftWindow(onClose: () -> Unit) {
                     val travel = shifts?.let { s -> QuickShift.template(j, s)?.let { QuickShift.travelFor(j, it) } } ?: j.travelPerShiftAgorot
                     scope.launch {
                         val id = graph.work.addShift(
-                            jobId = j.id, date = date, startTime = null, endTime = null, hours = h,
+                            jobId = j.id, date = date,
+                            startTime = if (timed) startMin else null, endTime = if (timed) endMin else null, hours = h,
                             isShabbatRate = date.dayOfWeek == DayOfWeek.SATURDAY, manualAmountAgorot = null, note = null,
                             travelAgorot = travel, bonusAgorot = bonus,
                         )
