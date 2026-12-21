@@ -9,10 +9,12 @@ import android.widget.RemoteViews
 import android.widget.Toast
 import com.tamir.drift.R
 import com.tamir.drift.di.AppGraph
+import com.tamir.drift.feedback.DriftSound
 import com.tamir.drift.ui.format.Fmt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.DayOfWeek
@@ -42,21 +44,28 @@ class FixedShiftWidget : AppWidgetProvider() {
         val pending = goAsync()
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             try {
-                val message = addToday(context, config)
+                val sounds = AppGraph.get(context).sounds
+                sounds.warmUp() // the samples load while the shift is saved
+                val (message, added) = addToday(context, config)
                 withContext(Dispatchers.Main) { Toast.makeText(context, message, Toast.LENGTH_SHORT).show() }
+                if (added) {
+                    sounds.playSoon(DriftSound.SHIFT)
+                    delay(SOUND_GRACE_MS) // keep the receiver alive while the "ka-ching" plays
+                }
             } finally {
                 pending.finish()
             }
         }
     }
 
-    private suspend fun addToday(context: Context, config: FixedShifts.Config): String {
+    /** Adds today's shift; returns the message to show and whether a shift was added. */
+    private suspend fun addToday(context: Context, config: FixedShifts.Config): Pair<String, Boolean> {
         val graph = AppGraph.get(context)
-        val job = graph.work.getJob(config.jobId) ?: return context.getString(R.string.widget_fixed_job_gone)
+        val job = graph.work.getJob(config.jobId) ?: return context.getString(R.string.widget_fixed_job_gone) to false
         val today = LocalDate.now()
         val day = today.toEpochDay()
         if (graph.work.getShifts().any { it.jobId == job.id && it.date == day }) {
-            return context.getString(R.string.widget_fixed_exists, job.name)
+            return context.getString(R.string.widget_fixed_exists, job.name) to false
         }
         val start = config.startMinute
         val end = config.endMinute
@@ -67,11 +76,12 @@ class FixedShiftWidget : AppWidgetProvider() {
             travelAgorot = job.travelPerShiftAgorot,
         )
         val total = graph.work.getShift(id)?.let { it.amountAgorot + it.travelAgorot + it.bonusAgorot } ?: 0L
-        return context.getString(R.string.widget_saved, job.name, Fmt.moneyExact(total))
+        return context.getString(R.string.widget_saved, job.name, Fmt.moneyExact(total)) to true
     }
 
     companion object {
         const val ACTION_ADD = "com.tamir.drift.widget.ADD_FIXED_SHIFT"
+        private const val SOUND_GRACE_MS = 1_500L
 
         /** Draws one widget: the job and its hours, or "להגדרה" before it is set. */
         fun draw(context: Context, manager: AppWidgetManager, id: Int) {

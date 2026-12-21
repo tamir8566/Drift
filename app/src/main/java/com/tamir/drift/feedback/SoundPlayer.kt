@@ -22,6 +22,9 @@ enum class DriftSound {
 
     /** An expense was captured while the app is open. */
     CAPTURED,
+
+    /** A shift was saved, in the app or from a widget: a cash register "ka-ching" (`tools/make_kaching.py`). */
+    SHIFT,
 }
 
 /**
@@ -40,6 +43,8 @@ class SoundPlayer(private val context: Context, settings: SettingsStore, scope: 
     @Volatile private var pool: SoundPool? = null
     private val sampleIds = ConcurrentHashMap<DriftSound, Int>()
     private val loaded: MutableSet<Int> = ConcurrentHashMap.newKeySet<Int>()
+    // Samples asked for before they finished loading: played as soon as they are ready.
+    private val pending: MutableSet<Int> = ConcurrentHashMap.newKeySet<Int>()
 
     init {
         scope.launch {
@@ -64,10 +69,16 @@ class SoundPlayer(private val context: Context, settings: SettingsStore, scope: 
         } catch (e: RuntimeException) {
             return
         }
-        created.setOnLoadCompleteListener { _, sampleId, status -> if (status == 0) loaded.add(sampleId) }
+        created.setOnLoadCompleteListener { p, sampleId, status ->
+            if (status == 0) {
+                loaded.add(sampleId)
+                if (pending.remove(sampleId)) runCatching { p.play(sampleId, VOLUME, VOLUME, 1, 0, 1f) }
+            }
+        }
         sampleIds[DriftSound.SAVED] = created.load(context, R.raw.saved, 1)
         sampleIds[DriftSound.GOAL] = created.load(context, R.raw.goal, 1)
         sampleIds[DriftSound.CAPTURED] = created.load(context, R.raw.captured, 1)
+        sampleIds[DriftSound.SHIFT] = created.load(context, R.raw.kaching, 1)
         pool = created
     }
 
@@ -79,6 +90,25 @@ class SoundPlayer(private val context: Context, settings: SettingsStore, scope: 
         val id = sampleIds[sound] ?: return
         if (id !in loaded) return
         runCatching { current.play(id, VOLUME, VOLUME, 1, 0, 1f) }
+    }
+
+    /**
+     * Like [play], but loads the samples first when needed and plays [sound] once it is ready. For
+     * the widgets, whose process may have just started and never opened the main screen.
+     */
+    fun playSoon(sound: DriftSound) {
+        if (!enabled) return
+        if (audio?.ringerMode != AudioManager.RINGER_MODE_NORMAL) return
+        warmUp()
+        val current = pool ?: return
+        val id = sampleIds[sound] ?: return
+        if (id in loaded) {
+            runCatching { current.play(id, VOLUME, VOLUME, 1, 0, 1f) }
+        } else {
+            pending.add(id)
+            // It may have finished loading in between.
+            if (id in loaded && pending.remove(id)) runCatching { current.play(id, VOLUME, VOLUME, 1, 0, 1f) }
+        }
     }
 
     private companion object {

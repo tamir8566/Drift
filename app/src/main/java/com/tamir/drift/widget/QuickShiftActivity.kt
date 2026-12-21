@@ -47,6 +47,7 @@ import com.tamir.drift.di.AppGraph
 import com.tamir.drift.domain.money.AmountInput
 import com.tamir.drift.domain.work.JobPicker
 import com.tamir.drift.domain.work.QuickShift
+import com.tamir.drift.feedback.DriftSound
 import com.tamir.drift.domain.work.ShabbatTimes
 import com.tamir.drift.domain.work.ShiftCalculator
 import com.tamir.drift.ui.LocalAppGraph
@@ -103,6 +104,8 @@ private fun QuickShiftWindow(onClose: () -> Unit) {
     var bonusText by remember { mutableStateOf("") }
     var saving by remember { mutableStateOf(false) }
     val hoursFocus = remember { FocusRequester() }
+    // Load the sounds now, so the "ka-ching" is ready when the shift is saved.
+    LaunchedEffect(Unit) { graph.sounds.warmUp() }
 
     val jobs = jobEntities?.toJobSummaries()?.filter { it.isActive }
     val shifts = shiftEntities?.toShiftSummaries()
@@ -232,6 +235,7 @@ private fun QuickShiftWindow(onClose: () -> Unit) {
                         )
                         val total = graph.work.getShift(id)?.let { it.amountAgorot + it.travelAgorot + it.bonusAgorot } ?: 0L
                         Toast.makeText(context, context.getString(R.string.widget_saved, j.name, Fmt.moneyExact(total)), Toast.LENGTH_SHORT).show()
+                        graph.sounds.playSoon(DriftSound.SHIFT)
                         onClose()
                     }
                 }, enabled = valid)

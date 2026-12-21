@@ -182,7 +182,7 @@ fun DriftApp(deepLink: String? = null, onDeepLinkConsumed: () -> Unit = {}) {
                 quickShift = quickShift,
                 onQuickShift = { plan ->
                     showAddMenu = false
-                    feedback.saved()
+                    feedback.shiftSaved()
                     // Saved at once; the root message confirms the day total and offers the undo.
                     graph.scope.launch {
                         val id = graph.work.addShift(

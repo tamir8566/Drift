@@ -307,7 +307,7 @@ fun AddShiftScreen(shiftId: Long?, onDone: () -> Unit, initialEpochDay: Long? = 
         val travel = appliedTravel
         val bonus = bonusAgorot
         closing = true
-        feedback.saved()
+        feedback.shiftSaved()
         graph.scope.launch {
             // The wage (manual or computed) and the travel are stored apart.
             val savedId: Long = if (cur == null) {

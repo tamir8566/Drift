@@ -350,6 +350,12 @@ class FeedbackActions internal constructor(
         sounds.play(DriftSound.SAVED)
     }
 
+    /** A shift was saved: the "ka-ching" sound. */
+    fun shiftSaved() {
+        haptic(confirmConstant())
+        sounds.play(DriftSound.SHIFT)
+    }
+
     /** Something was deleted. */
     fun deleted() {
         haptic(if (Build.VERSION.SDK_INT >= 30) HapticFeedbackConstants.REJECT else HapticFeedbackConstants.LONG_PRESS)
