@@ -350,7 +350,7 @@ class FeedbackActions internal constructor(
         sounds.play(DriftSound.SAVED)
     }
 
-    /** A shift was saved: the "ka-ching" sound. */
+    /** A shift was saved: coins pouring into a till. */
     fun shiftSaved() {
         haptic(confirmConstant())
         sounds.play(DriftSound.SHIFT)

@@ -23,7 +23,10 @@ enum class DriftSound {
     /** An expense was captured while the app is open. */
     CAPTURED,
 
-    /** A shift was saved, in the app or from a widget: a cash register "ka-ching" (`tools/make_kaching.py`). */
+    /**
+     * A shift was saved, in the app or from a widget: coins pouring into a till that then shuts
+     * (res/raw/coins.wav, mixed from CC0 recordings; see docs/sounds.md).
+     */
     SHIFT,
 }
 
@@ -78,7 +81,7 @@ class SoundPlayer(private val context: Context, settings: SettingsStore, scope: 
         sampleIds[DriftSound.SAVED] = created.load(context, R.raw.saved, 1)
         sampleIds[DriftSound.GOAL] = created.load(context, R.raw.goal, 1)
         sampleIds[DriftSound.CAPTURED] = created.load(context, R.raw.captured, 1)
-        sampleIds[DriftSound.SHIFT] = created.load(context, R.raw.kaching, 1)
+        sampleIds[DriftSound.SHIFT] = created.load(context, R.raw.coins, 1)
         pool = created
     }
 
