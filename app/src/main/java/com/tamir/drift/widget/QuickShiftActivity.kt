@@ -104,7 +104,7 @@ private fun QuickShiftWindow(onClose: () -> Unit) {
     var bonusText by remember { mutableStateOf("") }
     var saving by remember { mutableStateOf(false) }
     val hoursFocus = remember { FocusRequester() }
-    // Load the sounds now, so the "ka-ching" is ready when the shift is saved.
+    // Load the sounds now, so the coins sound is ready when the shift is saved.
     LaunchedEffect(Unit) { graph.sounds.warmUp() }
 
     val jobs = jobEntities?.toJobSummaries()?.filter { it.isActive }

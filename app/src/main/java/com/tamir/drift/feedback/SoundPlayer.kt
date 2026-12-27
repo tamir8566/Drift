@@ -31,12 +31,17 @@ enum class DriftSound {
 }
 
 /**
- * Plays the feedback sounds: a [SoundPool] with two streams on the sonification usage, at a low
- * fixed volume. A sound is heard only when the "צלילים" switch is on AND the phone's ringer is in
- * its normal mode — never in silent or vibrate. One instance, owned by the app graph.
+ * Plays the feedback sounds, at a low fixed volume, only while the "צלילים" switch is on. One
+ * instance, owned by the app graph.
+ *
+ * Two [SoundPool]s:
+ * - the sonification pool (SAVED, GOAL, CAPTURED): heard only when the ringer is in its normal
+ *   mode, never in silent or vibrate;
+ * - the alarm pool (SHIFT, the coins): on the alarm stream, like an alarm clock, so it is heard
+ *   even when the phone is on silent or vibrate. Its loudness follows the phone's alarm volume.
  *
  * The samples are loaded on the first [warmUp] (the main screen calls it when it opens), so a
- * process that only captures in the background never creates the pool.
+ * process that only captures in the background never creates the pools.
  */
 class SoundPlayer(private val context: Context, settings: SettingsStore, scope: CoroutineScope) {
 
@@ -44,10 +49,13 @@ class SoundPlayer(private val context: Context, settings: SettingsStore, scope: 
 
     @Volatile private var enabled: Boolean = true
     @Volatile private var pool: SoundPool? = null
+    @Volatile private var alarmPool: SoundPool? = null
     private val sampleIds = ConcurrentHashMap<DriftSound, Int>()
+    // Loaded and pending sample ids, kept per pool (ids of two pools can be equal).
     private val loaded: MutableSet<Int> = ConcurrentHashMap.newKeySet<Int>()
-    // Samples asked for before they finished loading: played as soon as they are ready.
     private val pending: MutableSet<Int> = ConcurrentHashMap.newKeySet<Int>()
+    private val alarmLoaded: MutableSet<Int> = ConcurrentHashMap.newKeySet<Int>()
+    private val alarmPending: MutableSet<Int> = ConcurrentHashMap.newKeySet<Int>()
 
     init {
         scope.launch {
@@ -55,44 +63,66 @@ class SoundPlayer(private val context: Context, settings: SettingsStore, scope: 
         }
     }
 
-    /** Creates the pool and starts loading the three samples (asynchronous); safe to call again. */
-    @Synchronized
-    fun warmUp() {
-        if (pool != null) return
-        val created = try {
-            SoundPool.Builder()
-                .setMaxStreams(MAX_STREAMS)
-                .setAudioAttributes(
-                    AudioAttributes.Builder()
-                        .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
-                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                        .build(),
-                )
-                .build()
-        } catch (e: RuntimeException) {
-            return
-        }
-        created.setOnLoadCompleteListener { p, sampleId, status ->
-            if (status == 0) {
-                loaded.add(sampleId)
-                if (pending.remove(sampleId)) runCatching { p.play(sampleId, VOLUME, VOLUME, 1, 0, 1f) }
-            }
-        }
-        sampleIds[DriftSound.SAVED] = created.load(context, R.raw.saved, 1)
-        sampleIds[DriftSound.GOAL] = created.load(context, R.raw.goal, 1)
-        sampleIds[DriftSound.CAPTURED] = created.load(context, R.raw.captured, 1)
-        sampleIds[DriftSound.SHIFT] = created.load(context, R.raw.coins, 1)
-        pool = created
+    private fun build(usage: Int, streams: Int): SoundPool? = try {
+        SoundPool.Builder()
+            .setMaxStreams(streams)
+            .setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setUsage(usage)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                    .build(),
+            )
+            .build()
+    } catch (e: RuntimeException) {
+        null
     }
 
-    /** Plays [sound] when sounds are switched on and the ringer is in normal mode; otherwise does nothing. */
+    /** Creates the pools and starts loading the samples (asynchronous); safe to call again. */
+    @Synchronized
+    fun warmUp() {
+        if (pool == null) {
+            build(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION, MAX_STREAMS)?.let { created ->
+                created.setOnLoadCompleteListener { p, sampleId, status ->
+                    if (status == 0) {
+                        loaded.add(sampleId)
+                        if (pending.remove(sampleId)) runCatching { p.play(sampleId, VOLUME, VOLUME, 1, 0, 1f) }
+                    }
+                }
+                sampleIds[DriftSound.SAVED] = created.load(context, R.raw.saved, 1)
+                sampleIds[DriftSound.GOAL] = created.load(context, R.raw.goal, 1)
+                sampleIds[DriftSound.CAPTURED] = created.load(context, R.raw.captured, 1)
+                pool = created
+            }
+        }
+        if (alarmPool == null) {
+            build(AudioAttributes.USAGE_ALARM, 1)?.let { created ->
+                created.setOnLoadCompleteListener { p, sampleId, status ->
+                    if (status == 0) {
+                        alarmLoaded.add(sampleId)
+                        if (alarmPending.remove(sampleId)) runCatching { p.play(sampleId, ALARM_VOLUME, ALARM_VOLUME, 1, 0, 1f) }
+                    }
+                }
+                sampleIds[DriftSound.SHIFT] = created.load(context, R.raw.coins, 1)
+                alarmPool = created
+            }
+        }
+    }
+
+    private fun isAlarm(sound: DriftSound) = sound == DriftSound.SHIFT
+
+    /** The ringer rule: an alarm-stream sound ignores silent and vibrate, the others need normal mode. */
+    private fun allowed(sound: DriftSound): Boolean =
+        enabled && (isAlarm(sound) || audio?.ringerMode == AudioManager.RINGER_MODE_NORMAL)
+
+    /** Plays [sound] if it is allowed and already loaded; otherwise does nothing. */
     fun play(sound: DriftSound) {
-        if (!enabled) return
-        if (audio?.ringerMode != AudioManager.RINGER_MODE_NORMAL) return
-        val current = pool ?: return
+        if (!allowed(sound)) return
+        val alarm = isAlarm(sound)
+        val current = (if (alarm) alarmPool else pool) ?: return
         val id = sampleIds[sound] ?: return
-        if (id !in loaded) return
-        runCatching { current.play(id, VOLUME, VOLUME, 1, 0, 1f) }
+        if (id !in (if (alarm) alarmLoaded else loaded)) return
+        val v = if (alarm) ALARM_VOLUME else VOLUME
+        runCatching { current.play(id, v, v, 1, 0, 1f) }
     }
 
     /**
@@ -100,22 +130,27 @@ class SoundPlayer(private val context: Context, settings: SettingsStore, scope: 
      * the widgets, whose process may have just started and never opened the main screen.
      */
     fun playSoon(sound: DriftSound) {
-        if (!enabled) return
-        if (audio?.ringerMode != AudioManager.RINGER_MODE_NORMAL) return
+        if (!allowed(sound)) return
         warmUp()
-        val current = pool ?: return
+        val alarm = isAlarm(sound)
+        val current = (if (alarm) alarmPool else pool) ?: return
         val id = sampleIds[sound] ?: return
-        if (id in loaded) {
-            runCatching { current.play(id, VOLUME, VOLUME, 1, 0, 1f) }
+        val ready = if (alarm) alarmLoaded else loaded
+        val waiting = if (alarm) alarmPending else pending
+        val v = if (alarm) ALARM_VOLUME else VOLUME
+        if (id in ready) {
+            runCatching { current.play(id, v, v, 1, 0, 1f) }
         } else {
-            pending.add(id)
+            waiting.add(id)
             // It may have finished loading in between.
-            if (id in loaded && pending.remove(id)) runCatching { current.play(id, VOLUME, VOLUME, 1, 0, 1f) }
+            if (id in ready && waiting.remove(id)) runCatching { current.play(id, v, v, 1, 0, 1f) }
         }
     }
 
     private companion object {
         const val MAX_STREAMS = 2
         const val VOLUME = 0.3f
+        // The alarm stream is usually loud, so the coins play at a moderate share of it.
+        const val ALARM_VOLUME = 0.35f
     }
 }

@@ -50,7 +50,7 @@ class FixedShiftWidget : AppWidgetProvider() {
                 withContext(Dispatchers.Main) { Toast.makeText(context, message, Toast.LENGTH_SHORT).show() }
                 if (added) {
                     sounds.playSoon(DriftSound.SHIFT)
-                    delay(SOUND_GRACE_MS) // keep the receiver alive while the "ka-ching" plays
+                    delay(SOUND_GRACE_MS) // keep the receiver alive while the coins sound plays
                 }
             } finally {
                 pending.finish()

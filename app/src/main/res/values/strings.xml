@@ -639,7 +639,7 @@
     <string name="feedback_haptics">רטט</string>
     <string name="feedback_haptics_desc">רטט קצר בשמירה, במחיקה ובשינוי ערך</string>
     <string name="feedback_sound">צלילים</string>
-    <string name="feedback_sound_desc">צליל שקט בשמירה, בהגעה ליעד ובקליטת הוצאה כשהאפליקציה פתוחה. לא נשמע כשהטלפון במצב שקט או רטט.</string>
+    <string name="feedback_sound_desc">צליל בשמירה, בהגעה ליעד ובקליטת הוצאה כשהאפליקציה פתוחה. צליל המטבעות של משמרת נשמע גם במצב שקט, בעוצמת השעון המעורר. השאר לא נשמעים במצב שקט או רטט.</string>
     <string name="whats_new_title">מה חדש</string>
     <string name="whats_new_close">הבנתי</string>
 
