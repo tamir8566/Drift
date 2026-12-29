@@ -190,6 +190,7 @@ class SettingsStore(private val context: Context) {
         val hiddenCategories = stringSetPreferencesKey("hidden_categories")
         /** Set once the installed bank apps were looked for and added to the notification packages. */
         val bankAppsDetected = booleanPreferencesKey("bank_apps_detected")
+        val walletAppsDetected = booleanPreferencesKey("wallet_apps_detected")
 
         /** When a list was last looked at (rows created after it land with a tint); one key per list. */
         fun listSeen(list: String) = longPreferencesKey("list_seen_$list")
@@ -258,6 +259,12 @@ class SettingsStore(private val context: Context) {
     suspend fun addDetectedBankAppsOnce(found: Set<String>) = context.dataStore.edit { p ->
         if (p[Keys.bankAppsDetected] == true) return@edit
         p[Keys.bankAppsDetected] = true
+        if (found.isNotEmpty()) p[Keys.packages] = (p[Keys.packages] ?: Settings.DEFAULT_PACKAGES) + found
+    }
+    /** bit and PayBox, added to the listened apps once (the user can remove them in settings). */
+    suspend fun addDetectedWalletAppsOnce(found: Set<String>) = context.dataStore.edit { p ->
+        if (p[Keys.walletAppsDetected] == true) return@edit
+        p[Keys.walletAppsDetected] = true
         if (found.isNotEmpty()) p[Keys.packages] = (p[Keys.packages] ?: Settings.DEFAULT_PACKAGES) + found
     }
     suspend fun setWeeklySummary(day: Int, hour: Int, minute: Int) = context.dataStore.edit {

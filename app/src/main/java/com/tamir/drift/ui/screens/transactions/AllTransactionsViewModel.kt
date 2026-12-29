@@ -120,6 +120,7 @@ class AllTransactionsViewModel(
                         TransactionSource.GPAY.name -> R.string.source_gpay
                         TransactionSource.SMS.name -> R.string.source_sms
                         TransactionSource.BANK.name -> R.string.source_bank
+                        TransactionSource.EMAIL.name -> R.string.source_email
                         else -> R.string.source_manual
                     },
                 )

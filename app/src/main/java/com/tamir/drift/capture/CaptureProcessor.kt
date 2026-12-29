@@ -16,6 +16,7 @@ import com.tamir.drift.domain.model.TransactionSource
 import com.tamir.drift.domain.model.TxnKind
 import com.tamir.drift.domain.model.UserPattern
 import com.tamir.drift.domain.money.Currencies
+import com.tamir.drift.domain.parser.EmailReceiptParser
 import com.tamir.drift.domain.parser.PaymentText
 import com.tamir.drift.domain.parser.TransactionTextParser
 import com.tamir.drift.domain.refund.RefundMatcher
@@ -63,6 +64,64 @@ class CaptureProcessor(
 
     suspend fun process(source: TransactionSource, senderOrPackage: String, text: String, capturedAt: Long): Outcome =
         gate.withLock { processLocked(source, senderOrPackage, text, capturedAt) }
+
+    /**
+     * A receipt email from the daily email check ([EmailReceiptParser]). It is a duplicate when an
+     * expense of the same amount (to the agora, or the same original amount in the same foreign
+     * currency) is already stored within [EMAIL_WINDOW_DAYS] days of the receipt's date, from any
+     * source, typed by hand included: the card or wallet usually captured the purchase already.
+     */
+    suspend fun processEmailReceipt(senderOrPackage: String, text: String, capturedAt: Long): Outcome = gate.withLock {
+        val rawId = db.rawCaptures().insert(
+            RawCaptureEntity(source = TransactionSource.EMAIL.name, senderOrPackage = senderOrPackage, text = text, capturedAt = capturedAt),
+        )
+        db.rawCaptures().prune(RAW_LOG_SIZE)
+        try {
+            val receipt = EmailReceiptParser.parse(text)
+            if (receipt == null) {
+                markResult(rawId, RESULT_IGNORED, null)
+                return@withLock Outcome.Ignored
+            }
+            val foreign = receipt.currency != Currencies.ILS
+            val origMinor = if (foreign) Currencies.toMinor(receipt.amount) else null
+            val amountAgorot = if (foreign) settings.current().fxRates.estimateAgorot(receipt.amount, receipt.currency) else Money.toAgorot(receipt.amount)
+            val at = receipt.date.atTime(EMAIL_TIME).atZone(zone).toInstant().toEpochMilli()
+            val dayMillis = 24L * 60 * 60 * 1000
+            val near = db.transactions().getBetween(at - EMAIL_WINDOW_DAYS * dayMillis - dayMillis / 2, at + EMAIL_WINDOW_DAYS * dayMillis + dayMillis / 2)
+            val dup = near.filter { it.kind == TxnKind.EXPENSE.name && !it.isUnparsed }.firstOrNull { row ->
+                if (foreign) row.origCurrency == receipt.currency && row.origAmountMinor == origMinor
+                else row.amountFull == amountAgorot
+            }
+            if (dup != null) {
+                markResult(rawId, RESULT_DUPLICATE, dup.id)
+                return@withLock Outcome.Duplicate(dup.id)
+            }
+            val id = db.transactions().insert(
+                TransactionEntity(
+                    timestamp = at,
+                    amountFull = amountAgorot ?: 0L,
+                    amountMine = amountAgorot ?: 0L,
+                    merchant = receipt.merchant,
+                    categoryId = categories.classifier().classify(receipt.merchant),
+                    source = TransactionSource.EMAIL.name,
+                    isUnparsed = amountAgorot == null,
+                    rawText = text,
+                    kind = TxnKind.EXPENSE.name,
+                    origAmountMinor = origMinor,
+                    origCurrency = if (foreign) receipt.currency else null,
+                    isEstimate = foreign,
+                ),
+            )
+            markResult(rawId, if (amountAgorot == null) RESULT_UNPARSED else RESULT_PARSED, id)
+            if (amountAgorot != null) alerts.checkAndNotify()
+            runCatching { onCaptured() }
+            Outcome.Inserted(id, unparsed = amountAgorot == null)
+        } catch (e: Exception) {
+            Log.e(TAG, "email receipt failed", e)
+            markResult(rawId, "$RESULT_FAILED: ${e.message}", null)
+            Outcome.Failed(e.message ?: "error")
+        }
+    }
 
     private suspend fun processLocked(source: TransactionSource, senderOrPackage: String, text: String, capturedAt: Long): Outcome {
         val rawId = db.rawCaptures().insert(
@@ -218,6 +277,11 @@ class CaptureProcessor(
     companion object {
         private const val TAG = "Drift.Capture"
         const val RAW_LOG_SIZE = 20
+
+        /** Receipt emails: an expense of the same amount this many days either side is the same purchase. */
+        const val EMAIL_WINDOW_DAYS = 3L
+        /** A receipt has a date but no time: it is stored at noon. */
+        private val EMAIL_TIME: LocalTime = LocalTime.NOON
 
         /** Outcome codes stored in the raw-capture log (the debug screen shows Hebrew labels for them). */
         const val RESULT_PARSED = "PARSED"

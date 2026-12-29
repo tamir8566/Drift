@@ -12,6 +12,8 @@ enum class TransactionSource {
     MANUAL,
     /** A notification of a bank or card app (Pepper and the like). */
     BANK,
+    /** A receipt from the email inbox, sent in a fixed format by the daily email check. */
+    EMAIL,
 }
 
 /** Stable category keys. Display names (Hebrew) live in strings.xml and in the Category table. */

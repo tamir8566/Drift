@@ -21,6 +21,42 @@ object BankApps {
     /** Pepper's investing app reports trades, not card payments. */
     private val NOT_PAYMENTS = listOf("invest", "השקעות")
 
+    /** bit (Bank Hapoalim); its package name is published on Google Play. */
+    const val BIT_PACKAGE = "com.bnhp.payments.paymentsapp"
+
+    /** PayBox is recognised by its name, like the bank apps. */
+    private val WALLET_NAMES = listOf("paybox", "פייבוקס", "פיי בוקס")
+
+    /** Gmail: only receipt emails in the daily check's format are read from it ([com.tamir.drift.domain.parser.EmailReceiptParser]). */
+    const val GMAIL_PACKAGE = "com.google.android.gm"
+
+    /**
+     * Money that came IN through bit or PayBox ("קיבלת", "העביר לך"): not an expense, so the
+     * notification is skipped. Their outgoing payments are parsed like a bank app's.
+     */
+    private val INCOMING = Regex("קיבלת|התקבל|העביר(?:ה)?\\s+לך|שלח(?:ה)?\\s+לך|ממתין\\s+לך|בקשת\\s+תשלום|ביקש(?:ה)?\\s+ממך")
+
+    fun isIncomingTransfer(text: String): Boolean = INCOMING.containsMatchIn(text)
+
+    private val walletCache = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
+
+    /** True for bit and PayBox (looked up once per package). */
+    fun isWallet(context: Context, pkg: String): Boolean = walletCache.getOrPut(pkg) {
+        if (pkg == BIT_PACKAGE) return@getOrPut true
+        runCatching {
+            val pm = context.packageManager
+            val label = pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString().lowercase()
+            WALLET_NAMES.any { it in label }
+        }.getOrDefault(false)
+    }
+
+    /** The packages of bit and PayBox when they are installed. */
+    fun findWallets(context: Context): Set<String> =
+        launcherApps(context)
+            .filter { app -> app.packageName == BIT_PACKAGE || WALLET_NAMES.any { it in app.label.lowercase() } }
+            .map { it.packageName }
+            .toSet()
+
     /** Every app with a launcher icon, sorted by name. Never throws. */
     fun launcherApps(context: Context): List<InstalledApp> = runCatching {
         val pm = context.packageManager

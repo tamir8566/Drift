@@ -27,6 +27,8 @@ class DriftApp : Application() {
             graph.categories.ensureSeeded(graph.settings.hiddenCategories())
             // Bank apps on the phone (Pepper and the like) start being listened to without typing a package name.
             graph.settings.addDetectedBankAppsOnce(BankApps.findInstalled(this@DriftApp))
+            // bit and PayBox payments too.
+            graph.settings.addDetectedWalletAppsOnce(BankApps.findWallets(this@DriftApp))
             graph.work.ensureSeeded()
             graph.settings.ensureTrackingStart()
             val settings = graph.settings.current()

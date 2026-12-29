@@ -38,6 +38,7 @@ class TransactionTextParser(
             TransactionSource.SMS -> maxSmsParser.parse(text)
             TransactionSource.GPAY -> googlePayParser.parse(text)
             TransactionSource.BANK -> bankParser.parse(text)
+            TransactionSource.EMAIL -> genericFallback(text)
             TransactionSource.MANUAL -> genericFallback(text)
         }
         if (primary.status != ParseStatus.UNPARSED) return primary
@@ -47,6 +48,7 @@ class TransactionTextParser(
             TransactionSource.SMS -> googlePayParser.parse(text)
             TransactionSource.GPAY -> maxSmsParser.parse(text)
             TransactionSource.BANK -> primary
+            TransactionSource.EMAIL -> primary
             TransactionSource.MANUAL -> primary
         }
         if (secondary.status != ParseStatus.UNPARSED) return secondary.copy(parserName = "${secondary.parserName}(fallback)")

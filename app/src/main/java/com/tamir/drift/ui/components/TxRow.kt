@@ -20,6 +20,7 @@ fun sourceName(source: String): String = when (source) {
     TransactionSource.GPAY.name -> stringResource(R.string.source_gpay)
     TransactionSource.SMS.name -> stringResource(R.string.source_sms)
     TransactionSource.BANK.name -> stringResource(R.string.source_bank)
+    TransactionSource.EMAIL.name -> stringResource(R.string.source_email)
     else -> stringResource(R.string.source_manual)
 }
 

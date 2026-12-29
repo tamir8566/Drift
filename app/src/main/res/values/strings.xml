@@ -41,6 +41,7 @@
     <string name="source_sms">מסרון מקס</string>
     <string name="source_bank">אפליקציית בנק</string>
     <string name="source_bank_short">בנק</string>
+    <string name="source_email">קבלה מהמייל</string>
     <string name="source_manual">ידני</string>
 
     <!-- Home -->
