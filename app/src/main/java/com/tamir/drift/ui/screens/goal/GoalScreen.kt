@@ -74,7 +74,6 @@ import java.time.ZoneId
 import kotlin.math.abs
 
 private const val MONTHLY_STEP = 100_00L
-private const val WEEKLY_STEP = 50_00L
 
 /**
  * PRD "מסך יעד" — replaces the old savings tab and absorbs the long-term savings goals.
@@ -253,44 +252,51 @@ fun GoalScreen() {
                     }
                     CategoryBar(bar.fraction, if (deficit) DriftColors.Orange else DriftColors.Lime, pulseAtMillis = weekPulseAt)
                     if (week != null) {
-                        Text(
-                            when {
-                                week.isCoveredByCarry -> stringResource(R.string.goal_week_covered)
-                                week.hasCarry -> stringResource(R.string.goal_week_pct_adjusted, Fmt.percent(bar))
-                                else -> stringResource(R.string.goal_week_pct_plain, Fmt.percent(bar))
-                            },
-                            style = DriftType.Label11, color = DriftColors.TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        )
-                        if (week.range.days < 7 && week.goalAgorot > 0L) {
-                            // The week the count begins in: only its days from the tracking start
-                            // count, so its goal is that share of the weekly goal.
-                            Text(
-                                if (week.range.days == 1) stringResource(R.string.goal_week_short_one, Fmt.moneyAgorot(state.weeklyGoalAgorot))
-                                else stringResource(R.string.goal_week_short, week.range.days, Fmt.moneyAgorot(state.weeklyGoalAgorot)),
+                        val fm = week.fromMonth
+                        when {
+                            state.monthlyGoalAgorot <= 0L -> Text(
+                                stringResource(R.string.goal_week_no_month_goal),
                                 style = DriftType.Label11, color = DriftColors.TextSecondary, maxLines = 2, overflow = TextOverflow.Ellipsis,
                             )
-                        }
-                        if (week.hasCarry) {
-                            // How the goal above was reached: the weekly goal, plus what was missing / minus the surplus.
-                            Text(
-                                if (week.carryInAgorot > 0L) {
-                                    stringResource(R.string.goal_week_carry_plus, Fmt.moneyAgorot(week.goalAgorot), Fmt.moneyAgorot(week.carryInAgorot), Fmt.moneyAgorot(week.adjustedGoalAgorot))
-                                } else {
-                                    stringResource(R.string.goal_week_carry_minus, Fmt.moneyAgorot(week.goalAgorot), Fmt.moneyAgorot(-week.carryInAgorot), Fmt.moneyAgorot(week.adjustedGoalAgorot))
-                                },
-                                style = DriftType.Label11, color = DriftColors.TextSecondary, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                            fm != null && fm.isCovered -> Text(
+                                stringResource(R.string.goal_week_month_reached),
+                                style = DriftType.Label12, color = DriftColors.Lime, maxLines = 2, overflow = TextOverflow.Ellipsis,
                             )
+                            fm != null -> {
+                                Text(
+                                    stringResource(R.string.goal_week_pct_month, Fmt.percent(bar)),
+                                    style = DriftType.Label11, color = DriftColors.TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                )
+                                // How the goal was worked out: the month's missing amount, spread over its days left.
+                                if (fm.thisMonthPartAgorot > 0L) {
+                                    Text(
+                                        if (fm.weekDaysInMonth == 1) {
+                                            stringResource(R.string.goal_week_from_month_one, Fmt.moneyAgorot(fm.monthRemainingAgorot), fm.monthDaysLeft, Fmt.moneyAgorot(fm.thisMonthPartAgorot))
+                                        } else {
+                                            stringResource(R.string.goal_week_from_month, Fmt.moneyAgorot(fm.monthRemainingAgorot), fm.monthDaysLeft, fm.weekDaysInMonth, Fmt.moneyAgorot(fm.thisMonthPartAgorot))
+                                        },
+                                        style = DriftType.Label11, color = DriftColors.TextSecondary, maxLines = 3, overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                                val nextMonth = fm.nextMonth
+                                if (nextMonth != null && fm.nextMonthPartAgorot > 0L) {
+                                    Text(
+                                        stringResource(R.string.goal_week_next_part, Fmt.moneyAgorot(fm.nextMonthPartAgorot), Fmt.monthName(context, nextMonth.monthValue)),
+                                        style = DriftType.Label11, color = DriftColors.TextSecondary, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                                val balance = week.balanceAgorot
+                                Text(
+                                    when {
+                                        balance > 0L -> stringResource(R.string.goal_week_ahead, Fmt.moneyAgorot(balance))
+                                        balance < 0L -> stringResource(R.string.goal_week_behind, Fmt.moneyAgorot(-balance))
+                                        else -> stringResource(R.string.goal_week_even)
+                                    },
+                                    style = DriftType.Label12, color = weekColor, maxLines = 3, overflow = TextOverflow.Ellipsis,
+                                )
+                            }
                         }
-                        val balance = week.balanceAgorot
-                        Text(
-                            when {
-                                balance > 0L -> stringResource(R.string.goal_week_surplus, Fmt.moneyAgorot(balance))
-                                balance < 0L -> stringResource(R.string.goal_week_deficit, Fmt.moneyAgorot(-balance))
-                                else -> stringResource(R.string.goal_week_even)
-                            },
-                            style = DriftType.Label12, color = weekColor, maxLines = 2, overflow = TextOverflow.Ellipsis,
-                        )
-                        Text(stringResource(R.string.goal_week_carry_note), style = DriftType.Tag10, color = DriftColors.TextDim, maxLines = 1)
+                        Text(stringResource(R.string.goal_week_month_note), style = DriftType.Tag10, color = DriftColors.TextDim, maxLines = 2)
                     }
                 }
             }
@@ -329,13 +335,11 @@ fun GoalScreen() {
                             canDecrease = state.monthlyGoalAgorot > 0L,
                         )
                         HairlineDivider()
-                        StepperRow(
-                            label = stringResource(R.string.goal_target_weekly),
-                            valueText = Fmt.moneyAgorot(state.weeklyGoalAgorot),
-                            onDecrease = { vm.setWeeklyGoal((state.weeklyGoalAgorot - WEEKLY_STEP).coerceAtLeast(0L)) },
-                            onIncrease = { vm.setWeeklyGoal(state.weeklyGoalAgorot + WEEKLY_STEP) },
-                            onEdit = { editWeekly = true },
-                            canDecrease = state.weeklyGoalAgorot > 0L,
+                        // The weekly goal is no longer typed: it is worked out from the monthly saving goal.
+                        Text(
+                            stringResource(R.string.goal_target_weekly_auto),
+                            style = DriftType.Label12, color = DriftColors.TextSecondary, maxLines = 3, overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(vertical = 12.dp),
                         )
                     }
                 }

@@ -473,6 +473,16 @@
     <string name="goal_targets">היעדים שלי</string>
     <string name="goal_target_monthly">יעד חיסכון חודשי</string>
     <string name="goal_target_weekly">יעד הכנסה שבועי</string>
+    <string name="goal_target_weekly_auto">יעד ההכנסה השבועי מחושב לבד מיעד החיסכון החודשי, לפי מה שעוד חסר בחודש</string>
+    <string name="goal_week_pct_month">%1$s מהיעד של השבוע</string>
+    <string name="goal_week_from_month">בתחילת השבוע חסרו %1$s ₪ ליעד החודשי, ל־%2$d ימים שנשארו בחודש. %3$d מהם בשבוע הזה: %4$s ₪</string>
+    <string name="goal_week_from_month_one">בתחילת השבוע חסרו %1$s ₪ ליעד החודשי, ל־%2$d ימים שנשארו בחודש. יום אחד מהם בשבוע הזה: %3$s ₪</string>
+    <string name="goal_week_next_part">ועוד %1$s ₪ לימים של %2$s שבשבוע הזה</string>
+    <string name="goal_week_ahead">עברת את יעד השבוע ב־%1$s ₪, וזה מוריד את היעד של השבועות הבאים</string>
+    <string name="goal_week_behind">חסרים %1$s ₪ ליעד השבוע. מה שלא יושלם יתחלק על השבועות הבאים בחודש</string>
+    <string name="goal_week_month_reached">יעד החיסכון של החודש כבר הושג, אז אין יעד הכנסה לשבוע הזה</string>
+    <string name="goal_week_no_month_goal">כדי שיהיה יעד שבועי, צריך להגדיר יעד חיסכון חודשי</string>
+    <string name="goal_week_month_note">יעד השבוע נקבע בתחילת כל שבוע לפי מה שעוד חסר ליעד החודשי</string>
     <string name="goal_step_decrease">הפחתה</string>
     <string name="goal_step_increase">הוספה</string>
     <string name="goal_history">6 חודשים אחרונים</string>

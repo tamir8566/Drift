@@ -77,7 +77,8 @@ class GoalViewModel(private val graph: AppGraph) : ViewModel() {
         val status = GoalCalculator.monthStatus(
             shiftSummaries, txSummaries, month, today, zone, settings.monthlySavingGoal, mainRate, startDate, mainPayType,
         )
-        val week = GoalCalculator.weekStatus(shiftSummaries, today, settings.weeklyIncomeGoal, startDate)
+        // The week's goal comes from the monthly saving goal: this week's share of what the month still needs.
+        val week = GoalCalculator.weekFromMonthGoal(shiftSummaries, txSummaries, today, zone, settings.monthlySavingGoal, startDate)
         val history = GoalCalculator.history(shiftSummaries, txSummaries, month, settings.monthlySavingGoal, zone, startDate = startDate, today = today)
 
         val savedThisMonth = Money.toShekels(status.savedAgorot)

@@ -125,6 +125,11 @@ data class WeekStatus(
     val goalAgorot: Long,
     /** Σ (income − goal) over all earlier weeks since the tracking start (months do not reset it); positive = surplus. 0 in the first week. */
     val carryInAgorot: Long,
+    /**
+     * Set when the week's goal comes from the monthly saving goal ([GoalCalculator.weekFromMonthGoal]):
+     * how it was worked out, for the card's explanation line. Null for a fixed weekly goal.
+     */
+    val fromMonth: WeekFromMonth? = null,
 ) {
     /** PRD: the balance carried to next week — "אתה בפלוס X" (>0) / "חסרים X" (<0). */
     val balanceAgorot: Long get() = carryInAgorot + incomeAgorot - goalAgorot
@@ -149,6 +154,29 @@ data class WeekStatus(
 
     /** Bar fraction of the adjusted weekly goal, 0..1. */
     val progress: Double get() = bar.fraction.toDouble()
+}
+
+/**
+ * How a week's goal was taken from the monthly saving goal: what was missing in the month as the
+ * week began, spread evenly over the days left in it, and this week's share of them; plus, when the
+ * week runs into the next month, that month's goal for its days in this week.
+ */
+data class WeekFromMonth(
+    /** Missing to the month's saving goal (after the carry) as the week began; 0 when reached. */
+    val monthRemainingAgorot: Long,
+    /** Days left in the month from the week's first day, that day included. */
+    val monthDaysLeft: Int,
+    /** The week's days in this month. */
+    val weekDaysInMonth: Int,
+    /** This week's share of [monthRemainingAgorot]. */
+    val thisMonthPartAgorot: Long,
+    /** The next month, when the week runs into it. */
+    val nextMonth: YearMonth? = null,
+    /** The next month's goal × its days in this week / its length. */
+    val nextMonthPartAgorot: Long = 0L,
+) {
+    /** Nothing is left to earn this week for the goal: the month is reached and no next month part. */
+    val isCovered: Boolean get() = thisMonthPartAgorot <= 0L && nextMonthPartAgorot <= 0L
 }
 
 /** One bar of the 6-month history. */
@@ -382,6 +410,59 @@ object GoalCalculator {
             incomeAgorot = incomeIn(counted, range),
             goalAgorot = goalFor(range),
             carryInAgorot = carry,
+        )
+    }
+
+    /**
+     * The week of [today] with its goal taken from the monthly saving goal instead of a fixed
+     * weekly number. The goal is set as the week begins (from the state at the end of the day
+     * before), so it stays put while the week's shifts come in:
+     *
+     *   (month's goal after carry − saved by the day before the week) × (the week's days in the
+     *   month) / (days left in the month from the week's first day)
+     *
+     * plus, when the week runs into the next month, that month's goal × its days in the week /
+     * its length. A weak week leaves more missing for the weeks after it, a strong one less.
+     */
+    fun weekFromMonthGoal(
+        shifts: List<ShiftSummary>,
+        transactions: List<TxnSummary>,
+        today: LocalDate,
+        zone: ZoneId,
+        goal: GoalHistory,
+        startDate: LocalDate? = null,
+    ): WeekStatus {
+        val todayDay = today.toEpochDay()
+        val counted = shifts.filter { it.epochDay <= todayDay && (startDate == null || it.epochDay >= startDate.toEpochDay()) }
+        val week = weekOf(today)
+        val range = if (startDate != null && startDate.isAfter(week.start) && !startDate.isAfter(week.end)) WeekRange(startDate, week.end) else week
+        val income = incomeIn(counted, range)
+
+        // The month the week begins in, as it stood at the end of the day before the week.
+        val month = YearMonth.from(range.start)
+        val last = month.atEndOfMonth()
+        val before = range.start.minusDays(1)
+        val status = monthStatus(shifts, transactions, month, before, zone, goal, 0L, startDate)
+        val need = if (status.goalAgorot > 0L) status.remainingToGoalAgorot else 0L
+        val daysLeft = (ChronoUnit.DAYS.between(range.start, last) + 1).toInt()
+        val weekEndInMonth = if (range.end.isAfter(last)) last else range.end
+        val weekDays = (ChronoUnit.DAYS.between(range.start, weekEndInMonth) + 1).toInt()
+        val thisPart = if (daysLeft > 0) (need.toDouble() * weekDays / daysLeft).roundToLong() else 0L
+
+        var next: YearMonth? = null
+        var nextPart = 0L
+        if (range.end.isAfter(last)) {
+            next = month.plusMonths(1)
+            val nextGoal = goal.at(next.atEndOfMonth()).coerceAtLeast(0L)
+            val days = (ChronoUnit.DAYS.between(next.atDay(1), range.end) + 1).toInt()
+            nextPart = (nextGoal.toDouble() * days / next.lengthOfMonth()).roundToLong()
+        }
+        return WeekStatus(
+            range = range,
+            incomeAgorot = income,
+            goalAgorot = thisPart + nextPart,
+            carryInAgorot = 0L,
+            fromMonth = WeekFromMonth(need, daysLeft, weekDays, thisPart, next, nextPart),
         )
     }
 

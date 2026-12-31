@@ -10,6 +10,7 @@ import com.tamir.drift.data.repo.Money
 import com.tamir.drift.data.repo.toJobSummaries
 import com.tamir.drift.data.repo.toShiftSummaries
 import com.tamir.drift.data.repo.toSummaries
+import com.tamir.drift.domain.time.sinceStart
 import com.tamir.drift.di.AppGraph
 import com.tamir.drift.domain.format.BarValue
 import com.tamir.drift.domain.work.GoalCalculator
@@ -140,6 +141,10 @@ class WorkViewModel(private val graph: AppGraph) : ViewModel() {
         // The calendar month's money: earned (all jobs), spent (expenses net, through today), saved = the difference.
         val endOfToday = today.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
         val spentCalMonth = GoalCalculator.spentIn(txs.toSummaries(), calMonth, zone, endOfToday)
+        // The week's goal on the job cards: the same one the goal screen shows (from the monthly saving goal).
+        val weekGoal = GoalCalculator.weekFromMonthGoal(
+            summaries, txs.toSummaries().sinceStart(window, zone), today, zone, settings.monthlySavingGoal, window.startDate,
+        ).goalAgorot
         val cards = jobs.filter { job -> job.isActive || inCalMonth.any { it.jobId == job.id } }.map { job ->
             val mine = inCalMonth.filter { it.jobId == job.id }
             JobCardItem(
@@ -148,7 +153,7 @@ class WorkViewModel(private val graph: AppGraph) : ViewModel() {
                 monthDays = mine.size,
                 monthAmountAgorot = mine.sumOf { it.totalAgorot },
                 weekAmountAgorot = counted.filter { it.jobId == job.id && week.contains(it.date) }.sumOf { it.totalAgorot },
-                weeklyGoalAgorot = settings.weeklyIncomeGoalAgorot,
+                weeklyGoalAgorot = weekGoal,
                 isCurrentMonth = isCurrent,
                 allJobsMonthAgorot = allJobsMonth,
             )

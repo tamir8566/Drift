@@ -51,17 +51,19 @@ class WorkSummaryWorker(appContext: Context, params: WorkerParameters) : Corouti
         val allShifts = graph.work.getShifts().toShiftSummaries()
         val shifts = allShifts.sinceStart(window)
         val startDate = window.startDate
-        val week = GoalCalculator.weekStatus(shifts, today, settings.weeklyIncomeGoal, startDate)
+        val txs = graph.db.transactions().getAll().toSummaries().sinceStart(window, zone)
+        // The week's goal comes from the monthly saving goal, the same as the week card.
+        val week = GoalCalculator.weekFromMonthGoal(shifts, txs, today, zone, settings.monthlySavingGoal, startDate)
         // The main job: the one the user marked, else the busiest of the last 30 days, else the oldest.
         val mainJob = JobPicker.mainJob(graph.work.getJobs().toJobSummaries(), allShifts, today.toEpochDay())
         val month = GoalCalculator.monthStatus(
-            shifts, graph.db.transactions().getAll().toSummaries().sinceStart(window, zone), YearMonth.from(today), today, zone,
+            shifts, txs, YearMonth.from(today), today, zone,
             settings.monthlySavingGoal, mainJob?.unitRateAgorot ?: 0L, startDate, mainJob?.payType ?: PayType.HOURLY,
         )
         val ctx = applicationContext
         val track = ctx.getString(if (month.onTrack) R.string.goal_on_track_short else R.string.goal_off_track_short)
         // The same goal the week card shows: the weekly goal after the carry-over from all earlier weeks.
-        val text = if (week.isCoveredByCarry) {
+        val text = if (week.fromMonth?.isCovered == true || week.isCoveredByCarry) {
             // Nothing is left to earn this week: "out of 0 ₪" would read like a mistake.
             ctx.getString(R.string.work_summary_text_covered, Fmt.moneyAgorot(week.incomeAgorot), track)
         } else {
